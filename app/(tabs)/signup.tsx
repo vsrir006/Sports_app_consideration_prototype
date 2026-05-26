@@ -1,0 +1,209 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as ImagePicker from 'expo-image-picker';
+import { useRouter } from 'expo-router';
+import React, { useState } from 'react';
+import {
+    ActivityIndicator,
+    Alert,
+    Image,
+    KeyboardAvoidingView,
+    Platform,
+    Pressable,
+    SafeAreaView,
+    ScrollView,
+    StyleSheet,
+    Text,
+    TextInput,
+    View,
+} from 'react-native';
+
+const BACKEND_URL = 'http://10.13.29.100:5000/api/signup';
+
+const GENDERS = ['Male', 'Female', 'Non-binary', 'Prefer not to say'];
+
+function generateUID(): string {
+  const ts   = Date.now().toString(36).toUpperCase();
+  const rand = Math.random().toString(36).substring(2, 6).toUpperCase();
+  return (ts + rand).substring(0, 13).padEnd(13, '0');
+}
+
+export default function SignupScreen() {
+  const router = useRouter();
+
+  const [name, setName]             = useState('');
+  const [phone, setPhone]           = useState('');
+  const [username, setUsername]     = useState('');
+  const [gender, setGender]         = useState('');
+  const [genderOpen, setGenderOpen] = useState(false);
+  const [age, setAge]               = useState('');
+  const [photo, setPhoto]           = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+
+  const pickPhoto = async () => {
+    const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (status !== 'granted') {
+      Alert.alert('Permission needed', 'Allow photo access to upload a profile picture.');
+      return;
+    }
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ImagePicker.MediaTypeOptions.Images,
+      allowsEditing: true,
+      aspect: [1, 1],
+      quality: 0.7,
+    });
+    if (!result.canceled) setPhoto(result.assets[0].uri);
+  };
+
+const handleSignup = async () => {
+  // ... validation stays the same ...
+
+  setSubmitting(true);
+  try {
+    const uid = generateUID();
+    const profile = {
+      uid,
+      name:      name.trim(),
+      phone:     phone.trim(),
+      username:  username.trim(),
+      gender,
+      age:       age,
+      photo:     photo ?? null,
+      sports:    [],
+      createdAt: new Date().toISOString(),
+    };
+
+    // Save locally — that's it for now
+    await AsyncStorage.setItem('player_profile', JSON.stringify(profile));
+    router.replace('/home');
+
+  } catch (err: any) {
+    Alert.alert('Signup failed', err.message ?? 'Unknown error');
+  } finally {
+    setSubmitting(false);
+  }
+};
+
+  return (
+    <SafeAreaView style={s.safe}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+        <ScrollView contentContainerStyle={s.scroll} keyboardShouldPersistTaps="handled">
+
+          <View style={s.header}>
+            <Text style={s.eyebrow}>CREATE ACCOUNT</Text>
+            <Text style={s.title}>Sign Up</Text>
+            <View style={s.accent} />
+          </View>
+
+          {/* Profile photo */}
+          <View style={s.photoSection}>
+            <Pressable style={s.photoBtn} onPress={pickPhoto}>
+              {photo
+                ? <Image source={{ uri: photo }} style={s.photoImg} />
+                : <View style={s.photoPlaceholder}>
+                    <Text style={s.photoIcon}>📷</Text>
+                    <Text style={s.photoLabel}>Add Photo</Text>
+                  </View>
+              }
+            </Pressable>
+            {photo && <Pressable onPress={pickPhoto}><Text style={s.changePhoto}>Change Photo</Text></Pressable>}
+          </View>
+
+          <View style={s.fields}>
+            <View style={s.field}>
+              <Text style={s.fieldLabel}>FULL NAME</Text>
+              <TextInput style={s.input} placeholder="John Smith" placeholderTextColor="#444"
+                value={name} onChangeText={setName} autoCapitalize="words" />
+            </View>
+
+            <View style={s.field}>
+              <Text style={s.fieldLabel}>USERNAME</Text>
+              <TextInput style={s.input} placeholder="@yourhandle" placeholderTextColor="#444"
+                value={username} onChangeText={setUsername} autoCapitalize="none" autoCorrect={false} />
+            </View>
+
+            <View style={s.field}>
+              <Text style={s.fieldLabel}>PHONE NUMBER</Text>
+              <TextInput style={s.input} placeholder="(555) 000-0000" placeholderTextColor="#444"
+                value={phone} onChangeText={setPhone} keyboardType="phone-pad" />
+            </View>
+
+            <View style={s.row}>
+              <View style={[s.field, { flex: 1 }]}>
+                <Text style={s.fieldLabel}>AGE</Text>
+                <TextInput style={s.input} placeholder="25" placeholderTextColor="#444"
+                  value={age} onChangeText={setAge} keyboardType="number-pad" maxLength={3} />
+              </View>
+
+              <View style={[s.field, { flex: 2 }]}>
+                <Text style={s.fieldLabel}>GENDER</Text>
+                <Pressable style={s.dropdown} onPress={() => setGenderOpen(o => !o)}>
+                  <Text style={gender ? s.dropVal : s.dropPlaceholder}>{gender || 'Select…'}</Text>
+                  <Text style={s.chevron}>{genderOpen ? '▲' : '▼'}</Text>
+                </Pressable>
+                {genderOpen && (
+                  <View style={s.dropList}>
+                    {GENDERS.map(g => (
+                      <Pressable key={g} style={[s.dropItem, gender === g && s.dropItemActive]}
+                        onPress={() => { setGender(g); setGenderOpen(false); }}>
+                        <Text style={[s.dropItemText, gender === g && s.dropItemTextActive]}>{g}</Text>
+                      </Pressable>
+                    ))}
+                  </View>
+                )}
+              </View>
+            </View>
+          </View>
+
+          <Pressable style={({ pressed }) => [s.btn, pressed && s.pressed, submitting && s.btnDisabled]}
+            onPress={handleSignup} disabled={submitting}>
+            {submitting ? <ActivityIndicator color="#000" /> : <Text style={s.btnText}>Create Account →</Text>}
+          </Pressable>
+
+          <Pressable onPress={() => router.back()} style={s.back}>
+            <Text style={s.backText}>← Back</Text>
+          </Pressable>
+
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
+  );
+}
+
+const BRAND = '#EA4335'; const DARK = '#0D0D0D'; const CARD = '#1C1C1E';
+const GREY  = '#6B7280'; const BORDER = '#2C2C2E';
+
+const s = StyleSheet.create({
+  safe: { flex: 1, backgroundColor: DARK },
+  scroll: { flexGrow: 1, padding: 24, gap: 24, paddingBottom: 48 },
+  header: { gap: 6 },
+  eyebrow: { fontSize: 11, color: GREY, letterSpacing: 3, fontWeight: '700' },
+  title: { fontSize: 44, fontWeight: '900', color: '#FFF', letterSpacing: -1 },
+  accent: { width: 40, height: 4, borderRadius: 2, backgroundColor: BRAND },
+  photoSection: { alignItems: 'center', gap: 8 },
+  photoBtn: { width: 110, height: 110, borderRadius: 55, overflow: 'hidden', borderWidth: 2, borderColor: BRAND },
+  photoImg: { width: '100%', height: '100%' },
+  photoPlaceholder: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: CARD, gap: 6 },
+  photoIcon: { fontSize: 28 },
+  photoLabel: { color: GREY, fontSize: 12, fontWeight: '600' },
+  changePhoto: { color: BRAND, fontSize: 13, fontWeight: '600' },
+  fields: { gap: 16 },
+  field: { gap: 6 },
+  fieldLabel: { fontSize: 10, color: GREY, letterSpacing: 2, fontWeight: '700' },
+  input: { backgroundColor: CARD, borderWidth: 1, borderColor: BORDER, borderRadius: 12, paddingHorizontal: 16, paddingVertical: 14, color: '#FFF', fontSize: 15 },
+  row: { flexDirection: 'row', gap: 12 },
+  dropdown: { backgroundColor: CARD, borderWidth: 1, borderColor: BORDER, borderRadius: 12, paddingHorizontal: 16, paddingVertical: 14, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  dropPlaceholder: { color: '#444', fontSize: 15 },
+  dropVal: { color: '#FFF', fontSize: 15, fontWeight: '600' },
+  chevron: { color: GREY, fontSize: 11 },
+  dropList: { position: 'absolute', top: 52, left: 0, right: 0, zIndex: 99, backgroundColor: '#2C2C2E', borderRadius: 12, borderWidth: 1, borderColor: BORDER, overflow: 'hidden' },
+  dropItem: { paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: BORDER },
+  dropItemActive: { backgroundColor: BRAND + '22' },
+  dropItemText: { color: '#BBB', fontSize: 14 },
+  dropItemTextActive: { color: BRAND, fontWeight: '700' },
+  btn: { backgroundColor: BRAND, borderRadius: 14, paddingVertical: 16, alignItems: 'center', marginTop: 8 },
+  btnText: { color: '#FFF', fontWeight: '900', fontSize: 16 },
+  btnDisabled: { opacity: 0.6 },
+  pressed: { opacity: 0.8, transform: [{ scale: 0.98 }] },
+  back: { alignItems: 'center' },
+  backText: { color: GREY, fontSize: 13 },
+});

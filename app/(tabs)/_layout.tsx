@@ -15,21 +15,18 @@ export default function TabLayout() {
         tabBarActiveTintColor: Colors[colorScheme ?? 'light'].tint,
         headerShown: false,
         tabBarButton: HapticTab,
+        tabBarStyle: { display: 'none' },
       }}>
-      <Tabs.Screen
-        name="index"
-        options={{
-          title: 'Home',
-          tabBarIcon: ({ color }) => <IconSymbol size={28} name="house.fill" color={color} />,
-        }}
-      />
-      <Tabs.Screen
-        name="explore"
-        options={{
-          title: 'Explore',
-          tabBarIcon: ({ color }) => <IconSymbol size={28} name="paperplane.fill" color={color} />,
-        }}
-      />
+
+      <Tabs.Screen name="index"    options={{ title: 'Welcome',     tabBarIcon: ({ color }) => <IconSymbol size={28} name="house.fill"         color={color} /> }} />
+      <Tabs.Screen name="login"    options={{ title: 'Login',       href: null, tabBarIcon: ({ color }) => <IconSymbol size={28} name="lock.fill"           color={color} /> }} />
+      <Tabs.Screen name="signup"   options={{ title: 'Sign Up',     href: null, tabBarIcon: ({ color }) => <IconSymbol size={28} name="person.badge.plus"   color={color} /> }} />
+      <Tabs.Screen name="home"     options={{ title: 'Home',        href: null, tabBarIcon: ({ color }) => <IconSymbol size={28} name="house.fill"          color={color} /> }} />
+      <Tabs.Screen name="profile"  options={{ title: 'Profile',     href: null, tabBarIcon: ({ color }) => <IconSymbol size={28} name="person.fill"         color={color} /> }} />
+      <Tabs.Screen name="find_games"   options={{ title: 'Find Game',  href: null, tabBarIcon: ({ color }) => <IconSymbol size={28} name="magnifyingglass"  color={color} /> }} />
+      <Tabs.Screen name="add_sport"    options={{ title: 'Add Sport',  href: null, tabBarIcon: ({ color }) => <IconSymbol size={28} name="plus.circle.fill" color={color} /> }} />
+      <Tabs.Screen name="game_results" options={{ title: 'Results',    href: null, tabBarIcon: ({ color }) => <IconSymbol size={28} name="list.bullet"      color={color} /> }} />
+
     </Tabs>
   );
 }
