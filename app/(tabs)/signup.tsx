@@ -17,7 +17,7 @@ import {
     View,
 } from 'react-native';
 
-const BACKEND_URL = 'http://10.13.29.100:5000/api/signup';
+const BACKEND_URL = 'http://"backendIP"/api/signup';
 
 const GENDERS = ['Male', 'Female', 'Non-binary', 'Prefer not to say'];
 
