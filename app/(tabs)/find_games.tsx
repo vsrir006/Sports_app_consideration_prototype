@@ -16,7 +16,7 @@ import {
 } from 'react-native';
 
 // ─── replace with your actual backend URL ───────────────────────────────────
-const BACKEND_URL = 'http://10.13.30.206:5000/api/find-game';
+const BACKEND_URL = 'http://10.13.29.121:5000/api/find-game';
 // ────────────────────────────────────────────────────────────────────────────
 
 const SPORTS = [
