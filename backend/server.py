@@ -57,6 +57,7 @@ def get_place_hours(place_id: str):
     url    = "https://maps.googleapis.com/maps/api/place/details/json"
     params = {"place_id": place_id, "fields": "opening_hours", "key": API_KEY}
     try:
+        
         res  = requests.get(url, params=params, timeout=5)
         data = res.json()
         return data.get("result", {}).get("opening_hours", {}).get("weekday_text")
@@ -79,14 +80,29 @@ def save_users(users: dict):
 # ══════════════════════════════════════════════════════════════════════════════
 #  LOCATION ROUTES
 # ══════════════════════════════════════════════════════════════════════════════
+@app.route("/api/ping", methods=["GET"])
+def ping():
+    print("PING RECEIVED")
+    return jsonify({"message": "Backend is alive"})
+
 
 @app.route("/api/find-game", methods=["POST"])
 def find_game():
+    print("\n" + "─" * 50)
+    print(f"[{datetime.now(LOCAL_TZ).strftime('%H:%M:%S')}] {request.method} {request.path}")
+    print("REQUEST RECEIVED")
+    print(request.headers)
+    print(request.get_data(as_text=True))
+    
+    print("===================")
+    data = request.get_json(silent=True)
+    print("BODY:", data)
     """
     Body: { sport, radius (miles), latitude, longitude }
     Returns: { locations: [ { place_name, distance_m, hours, lat, lng, location_id, sports } ] }
     """
     data = request.get_json(silent=True)
+   
     if not data:
         return jsonify({"error": "No JSON body received"}), 400
 
@@ -110,8 +126,7 @@ def find_game():
     all_locations   = []
     next_page_token = None
 
-    # ── Fetch up to 3 pages (60 results) ─────────────────────────────────────
-    for page in range(3):
+    for page in range(1):
         params = (
             {"pagetoken": next_page_token, "key": API_KEY}
             if next_page_token else
@@ -120,9 +135,12 @@ def find_game():
         )
 
         try:
-            response    = requests.get(url, params=params, timeout=10)
+            print("Calling Google Places...")
+            response = requests.get(url, params=params, timeout=10)
+            print("Google responded!")
             response.raise_for_status()
             places_data = response.json()
+            print(places_data)
         except requests.RequestException as e:
             return jsonify({"error": f"Google Maps request failed: {str(e)}"}), 502
 

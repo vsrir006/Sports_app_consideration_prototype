@@ -16,7 +16,7 @@ import {
 } from 'react-native';
 
 // ─── replace with your actual backend URL ───────────────────────────────────
-const BACKEND_URL = 'http://10.13.29.121:5000/api/find-game';
+const BACKEND_URL = 'http://BAckendIPhere:5000/api/find-game';
 // ────────────────────────────────────────────────────────────────────────────
 
 const SPORTS = [
@@ -77,6 +77,13 @@ export default function FindGameScreen() {
 
     setSearching(true);
     try {
+      console.log("Sending request...");
+      console.log({
+        sport,
+        radius: radiusNum,
+        latitude: coords?.latitude,
+        longitude: coords?.longitude,
+      });
       const res = await fetch(BACKEND_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -88,8 +95,15 @@ export default function FindGameScreen() {
         }),
       });
 
-      if (!res.ok) throw new Error(`Server error ${res.status}`);
-      const data = await res.json();
+      const text = await res.text();
+      console.log(text);
+
+      if (!res.ok) {
+        throw new Error(text);
+      }
+
+      const data = JSON.parse(text);
+      
 
       // Navigate to results screen, passing data as route params
       router.push({
