@@ -85,7 +85,47 @@ def ping():
     print("PING RECEIVED")
     return jsonify({"message": "Backend is alive"})
 
+@app.route("/api/add-sport", methods=["POST"])
+def add_sport():
+    data = request.get_json(silent=True)
+    if not data:
+        return jsonify({"error": "No JSON body received"}), 400
 
+    uid        = data.get("uid")
+    sport      = data.get("sport")
+    skill_level     = data.get("skillLevel")
+    rating_system   = data.get("ratingSystem")
+    official_rating = data.get("officialRating")
+
+    if not uid:
+        return jsonify({"error": "Missing uid"}), 400
+    if not sport:
+        return jsonify({"error": "Missing sport"}), 400
+
+    users = load_users()
+    if uid not in users:
+        return jsonify({"error": "User not found"}), 404
+
+    new_sport = {"sport": sport}
+    if rating_system:
+        new_sport["ratingSystem"]   = rating_system
+        new_sport["officialRating"] = official_rating
+    else:
+        new_sport["skillLevel"] = skill_level
+
+    # Avoid duplicate sport entries
+    existing_sports = users[uid].get("sports", [])
+    for i, s in enumerate(existing_sports):
+        if s["sport"] == sport:
+            existing_sports[i] = new_sport  # update existing
+            break
+    else:
+        existing_sports.append(new_sport)   # add new
+
+    users[uid]["sports"] = existing_sports
+    save_users(users)
+
+    return jsonify({"success": True, "sports": existing_sports}), 200
 @app.route("/api/find-game", methods=["POST"])
 def find_game():
     print("\n" + "─" * 50)
@@ -157,9 +197,13 @@ def find_game():
         for place in places_data.get("results", []):
             place_lat = place["geometry"]["location"]["lat"]
             place_lng = place["geometry"]["location"]["lng"]
-            distance  = haversine_miles(user_lat, user_lng, place_lat, place_lng)
 
-            # ── Upsert into locations database ────────────────────────────────
+            distance = haversine_miles(user_lat, user_lng, place_lat, place_lng)
+
+    # Skip anything outside the requested radius
+            if distance > radius:
+                continue
+
             record = upsert_location(
                 name=place["name"],
                 lat=place_lat,
@@ -168,19 +212,17 @@ def find_game():
                 addr=place.get("vicinity", ""),
             )
 
-            # Fetch hours from Place Details API
-            hours = get_place_hours(place.get("place_id"))
+            hours = get_place_hours(place["place_id"])
 
             all_locations.append({
-                "place_name":  place["name"],
-                "distance_m":  round(distance, 2),
-                "hours":       hours,
-                "lat":         place_lat,
-                "lng":         place_lng,
-                "location_id": record["location_id"],   # expose DB id to frontend
-                "sports":      record["sports"],         # all sports at this venue
+                "place_name": place["name"],
+                "distance_m": round(distance, 2),
+                "hours": hours,
+                "lat": place_lat,
+                "lng": place_lng,
+                "location_id": record["location_id"],
+                "sports": record["sports"],
             })
-
         next_page_token = places_data.get("next_page_token")
         if not next_page_token:
             break
