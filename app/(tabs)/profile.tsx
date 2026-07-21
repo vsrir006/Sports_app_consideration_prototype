@@ -11,7 +11,7 @@ import {
   Text,
   View,
 } from 'react-native';
-
+const BACKEND_URL = 'http://192.168.31.197:5000/api/signup';
 type Sport = { sport: string; skillLevel?: string; ratingSystem?: string; officialRating?: string };
 type Profile = {
   uid:       string;
@@ -31,14 +31,38 @@ export default function ProfileScreen() {
   const [copied,  setCopied]  = useState(false);
 
   // Reload profile every time this screen is focused
-  useFocusEffect(
-    useCallback(() => {
-      AsyncStorage.getItem('player_profile').then(raw => {
-        if (raw) setProfile(JSON.parse(raw));
-      });
-    }, [])
-  );
+useFocusEffect(
+  useCallback(() => {
+    AsyncStorage.getItem('player_profile').then(async raw => {
+      if (raw) {
+        const p = JSON.parse(raw);
+        setProfile(p);
 
+        // Background sync to backend
+        try {
+          const res = await fetch(`${BACKEND_URL}/api/user/${p.uid}`);
+          if (res.status === 404) {
+            // User doesn't exist on server yet — push it
+            const formData = new FormData();
+            formData.append('uid',      p.uid);
+            formData.append('name',     p.name);
+            formData.append('phone',    p.phone);
+            formData.append('username', p.username);
+            formData.append('gender',   p.gender);
+            formData.append('age',      String(p.age));
+            await fetch(`${BACKEND_URL}/api/signup`, {
+              method:  'POST',
+              headers: { 'Content-Type': 'multipart/form-data' },
+              body:    formData,
+            });
+          }
+        } catch {
+          // Server unreachable — silently continue, local data is shown
+        }
+      }
+    });
+  }, [])
+);
   const copyUID = () => {
     // expo-clipboard not required — just show a visual confirm
     setCopied(true);
@@ -113,13 +137,13 @@ export default function ProfileScreen() {
         <View style={s.section}>
           <Text style={s.sectionLabel}>PERSONAL INFO</Text>
           <View style={s.card}>
-            <InfoRow icon="📞" label="Phone"  value={profile.phone} />
+            <InfoRow  label="Phone"  value={profile.phone} />
             <Divider />
-            <InfoRow icon="⚧"  label="Gender" value={profile.gender} />
+            <InfoRow   label="Gender" value={profile.gender} />
             <Divider />
-            <InfoRow icon="🎂" label="Age"    value={`${profile.age} years old`} />
+            <InfoRow  label="Age"    value={`${profile.age} years old`} />
             <Divider />
-            <InfoRow icon="📅" label="Joined" value={new Date(profile.createdAt).toLocaleDateString('en-US', { month: 'long', year: 'numeric' })} />
+            <InfoRow  label="Joined" value={new Date(profile.createdAt).toLocaleDateString('en-US', { month: 'long', year: 'numeric' })} />
           </View>
         </View>
 
@@ -163,10 +187,10 @@ export default function ProfileScreen() {
   );
 }
 
-function InfoRow({ icon, label, value }: { icon: string; label: string; value: string }) {
+function InfoRow({  label, value }: {  label: string; value: string }) {
   return (
     <View style={s.infoRow}>
-      <Text style={s.infoIcon}>{icon}</Text>
+      
       <View style={s.infoText}>
         <Text style={s.infoLabel}>{label}</Text>
         <Text style={s.infoValue}>{value}</Text>

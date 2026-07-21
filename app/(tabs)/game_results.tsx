@@ -32,7 +32,7 @@ export default function GameResultsScreen() {
     catch { return []; }
   }, [results]);
 
-  const [locations, setLocations]     = useState<GameLocation[]>([]);
+  const [locations, setLocations]       = useState<GameLocation[]>([]);
   const [cachedSport, setCachedSport]   = useState(sport ?? '');
   const [cachedRadius, setCachedRadius] = useState(radius ?? '');
 
@@ -66,6 +66,15 @@ export default function GameResultsScreen() {
     }, [])
   );
 
+  // ── Clear cache and go back to search ────────────────────────────────────
+  const handleBackHome = () => {
+    router.replace('/home');
+  };
+  const handleNewSearch = async () => {
+    await AsyncStorage.removeItem('last_game_search');
+    router.replace('/find_games');
+  };
+
   const handleSelect = useCallback((loc: GameLocation) => {
     Alert.alert(
       loc.place_name,
@@ -77,7 +86,6 @@ export default function GameResultsScreen() {
         {
           text: 'Select This Venue',
           onPress: () => {
-            // TODO: wire this into your game-creation flow
             Alert.alert('Venue selected!', loc.place_name);
           },
         },
@@ -86,32 +94,43 @@ export default function GameResultsScreen() {
   }, []);
 
   const distanceColor = (miles: number) => {
-    if (miles <= 2)  return '#34A853';
-    if (miles <= 6)  return '#FBBC04';
+    if (miles <= 2) return '#34A853';
+    if (miles <= 6) return '#FBBC04';
     return '#EA4335';
   };
 
   const hoursToday = (hours?: string[]): string => {
     if (!hours?.length) return 'Hours unavailable';
-    const days = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+    const days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
     const today = days[new Date().getDay()];
     const todayEntry = hours.find(h => h.startsWith(today));
     return todayEntry ?? hours[0];
   };
 
   return (
+   
     <SafeAreaView style={s.safe}>
+
       {/* Header */}
       <View style={s.headerBar}>
-        <Pressable onPress={() => router.replace('/home')} style={s.backBtn}>
+        {/* Back to search form */}
+        <Pressable onPress={handleBackHome} style={s.backBtn}>
           <Text style={s.backBtnText}>←</Text>
         </Pressable>
+
         <View style={s.headerText}>
           <Text style={s.headerSport}>{cachedSport}</Text>
           <Text style={s.headerSub}>within {cachedRadius} mi</Text>
         </View>
-        <View style={s.countBadge}>
-          <Text style={s.countBadgeText}>{locations.length}</Text>
+
+        {/* Count + new search */}
+        <View style={s.headerRight}>
+          <View style={s.countBadge}>
+            <Text style={s.countBadgeText}>{locations.length}</Text>
+          </View>
+          <Pressable onPress={handleNewSearch} style={s.newSearchBtn}>
+            <Text style={s.newSearchText}>New Search</Text>
+          </Pressable>
         </View>
       </View>
 
@@ -120,8 +139,8 @@ export default function GameResultsScreen() {
           <Text style={s.emptyIcon}>🔍</Text>
           <Text style={s.emptyTitle}>No venues found</Text>
           <Text style={s.emptySubtitle}>Try expanding your radius or changing the sport.</Text>
-          <Pressable style={s.retryBtn} onPress={() => router.replace('/find_games')}>
-            <Text style={s.retryBtnText}>Adjust Search</Text>
+          <Pressable style={s.retryBtn} onPress={handleNewSearch}>
+            <Text style={s.retryBtnText}>New Search</Text>
           </Pressable>
         </View>
       ) : (
@@ -155,78 +174,72 @@ export default function GameResultsScreen() {
             );
           })}
 
-          <Text style={s.listFooter}>
-            Tap a venue for hours & to select it
-          </Text>
+          <Pressable style={s.newSearchBtnFull} onPress={handleNewSearch}>
+            <Text style={s.newSearchBtnFullText}>← New Search</Text>
+          </Pressable>
+
+          <Text style={s.listFooter}>Tap a venue for hours & to select it</Text>
         </ScrollView>
       )}
     </SafeAreaView>
+
   );
 }
 
-const DARK   = '#0D0D0D';
-const CARD   = '#1C1C1E';
-const GREY   = '#6B7280';
-const BORDER = '#2C2C2E';
-const BRAND  = '#1A73E8';
+const DARK = '#0D0D0D'; const CARD = '#1C1C1E'; const GREY = '#6B7280';
+const BORDER = '#2C2C2E'; const BRAND = '#1A73E8';
 
 const s = StyleSheet.create({
   safe: { flex: 1, backgroundColor: DARK },
 
   headerBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 20,
-    paddingVertical: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: BORDER,
-    gap: 12,
+    flexDirection: 'row', alignItems: 'center',
+    paddingHorizontal: 20, paddingVertical: 16,
+    borderBottomWidth: 1, borderBottomColor: BORDER, gap: 12,
   },
-  backBtn:      { padding: 4 },
-  backBtnText:  { color: '#FFF', fontSize: 22 },
-  headerText:   { flex: 1 },
-  headerSport:  { color: '#FFF', fontSize: 22, fontWeight: '900', letterSpacing: -0.5 },
-  headerSub:    { color: GREY, fontSize: 12 },
+  backBtn:     { padding: 4 },
+  backBtnText: { color: '#FFF', fontSize: 22 },
+  headerText:  { flex: 1 },
+  headerSport: { color: '#FFF', fontSize: 22, fontWeight: '900', letterSpacing: -0.5 },
+  headerSub:   { color: GREY, fontSize: 12 },
+
+  headerRight:   { alignItems: 'flex-end', gap: 4 },
   countBadge: {
-    backgroundColor: BRAND,
-    borderRadius: 20, minWidth: 32, height: 32,
-    alignItems: 'center', justifyContent: 'center',
-    paddingHorizontal: 8,
+    backgroundColor: BRAND, borderRadius: 20, minWidth: 32, height: 32,
+    alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8,
   },
   countBadgeText: { color: '#FFF', fontWeight: '800', fontSize: 14 },
+  newSearchBtn:   { paddingHorizontal: 4 },
+  newSearchText:  { color: BRAND, fontSize: 11, fontWeight: '600' },
 
   list: { padding: 16, gap: 10, paddingBottom: 40 },
 
   card: {
-    backgroundColor: CARD,
-    borderRadius: 14,
+    backgroundColor: CARD, borderRadius: 14,
     borderWidth: 1, borderColor: BORDER,
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: 14,
-    gap: 12,
+    flexDirection: 'row', alignItems: 'center', padding: 14, gap: 12,
   },
   cardPressed: { opacity: 0.75, transform: [{ scale: 0.98 }] },
 
   indexBubble: {
-    width: 36, height: 36,
-    borderRadius: 18,
-    borderWidth: 2,
-    alignItems: 'center', justifyContent: 'center',
+    width: 36, height: 36, borderRadius: 18,
+    borderWidth: 2, alignItems: 'center', justifyContent: 'center',
   },
-  indexText: { fontWeight: '900', fontSize: 15 },
-
-  cardBody:  { flex: 1, gap: 4 },
-  placeName: { color: '#FFF', fontSize: 15, fontWeight: '700' },
-  hoursText: { color: GREY, fontSize: 12 },
-
+  indexText:    { fontWeight: '900', fontSize: 15 },
+  cardBody:     { flex: 1, gap: 4 },
+  placeName:    { color: '#FFF', fontSize: 15, fontWeight: '700' },
+  hoursText:    { color: GREY, fontSize: 12 },
   distanceCol:  { alignItems: 'flex-end' },
   distanceMi:   { fontSize: 22, fontWeight: '900' },
   distanceUnit: { color: GREY, fontSize: 11, fontWeight: '600', marginTop: -2 },
 
-  listFooter: {
-    color: GREY, fontSize: 12, textAlign: 'center', marginTop: 8,
+  newSearchBtnFull: {
+    backgroundColor: '#1C1C1E', borderRadius: 12, borderWidth: 1, borderColor: BRAND,
+    paddingVertical: 14, alignItems: 'center', marginTop: 8,
   },
+  newSearchBtnFullText: { color: BRAND, fontWeight: '700', fontSize: 15 },
+
+  listFooter: { color: GREY, fontSize: 12, textAlign: 'center', marginTop: 8 },
 
   empty: {
     flex: 1, alignItems: 'center', justifyContent: 'center',
@@ -236,9 +249,7 @@ const s = StyleSheet.create({
   emptyTitle:    { color: '#FFF', fontSize: 22, fontWeight: '800' },
   emptySubtitle: { color: GREY, fontSize: 14, textAlign: 'center' },
   retryBtn: {
-    marginTop: 8,
-    backgroundColor: BRAND,
-    borderRadius: 12,
+    marginTop: 8, backgroundColor: BRAND, borderRadius: 12,
     paddingVertical: 12, paddingHorizontal: 24,
   },
   retryBtnText: { color: '#FFF', fontWeight: '700', fontSize: 15 },

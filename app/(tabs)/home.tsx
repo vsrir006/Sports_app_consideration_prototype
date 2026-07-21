@@ -10,15 +10,14 @@ import {
   View,
 } from 'react-native';
 
-type Tile = { label: string; icon: string; route: string; accent: string };
+type Tile = { label: string; route: string; accent: string };
 
 const TILES: Tile[] = [
   
-  { label: 'Find Open Games', icon: '🎮', route: '/show_currgames', accent: '#1A73E8' },
-  { label: 'Courts Near Me',   icon: '🔍', route: '/find_games',  accent: '#1A73E8' },
-  { label: 'Create Game',   icon: '🏅', route: '/game_results',   accent: '#1A73E8' },
-  { label: 'Create Team', icon: '🤝', route: '/create_team', accent: '#1A73E8' },
-  { label: 'Add Sport',   icon: '🏅', route: '/add_sport',   accent: '#1A73E8' },
+  
+  { label: 'Create Game',   route: '/find_games',  accent: '#1A73E8' },
+  { label: 'Manage Teams',  route: '/create_team', accent: '#1A73E8' },
+  { label: 'Add Sport',    route: '/add_sport',   accent: '#1A73E8' },
 ];
 
 export default function HomeScreen() {
@@ -71,7 +70,7 @@ export default function HomeScreen() {
               ]}
               onPress={() => router.push(tile.route as any)}
             >
-              <Text style={styles.tileIcon}>{tile.icon}</Text>
+              
               <Text style={[styles.tileLabel, { color: tile.accent }]}>
                 {tile.label}
               </Text>
@@ -121,11 +120,10 @@ const styles = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 16, justifyContent: 'center', width: '100%' },
   tile: {
     width: '45%', aspectRatio: 1,
-    backgroundColor: '#1C1C1E', borderRadius: 20, borderWidth: 1.5,
-    alignItems: 'center', justifyContent: 'center', gap: 10,
+    backgroundColor: '#1C1C1E', borderRadius: 10, borderWidth: 2.5,
+    alignItems: 'center',  gap: 30,
   },
-  tileIcon:  { fontSize: 36 },
-  tileLabel: { fontSize: 15, fontWeight: '700', textAlign: 'center' },
+  tileLabel: { fontSize: 19, fontWeight: '700', textAlign: 'center' },
   pressed:   { opacity: 0.7, transform: [{ scale: 0.96 }] },
 
   back:     { marginTop: 4 },

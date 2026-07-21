@@ -3,21 +3,21 @@ import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from 'expo-router';
 import React, { useState } from 'react';
 import {
-    ActivityIndicator,
-    Alert,
-    Image,
-    KeyboardAvoidingView,
-    Platform,
-    Pressable,
-    SafeAreaView,
-    ScrollView,
-    StyleSheet,
-    Text,
-    TextInput,
-    View,
+  ActivityIndicator,
+  Alert,
+  Image,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  SafeAreaView,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
 } from 'react-native';
 
-const BACKEND_URL = 'http://10.13.29.100:5000/api/signup';
+const BACKEND_URL = 'http:// 172.20.10.12:5000/api/signup';
 
 const GENDERS = ['Male', 'Female', 'Non-binary', 'Prefer not to say'];
 
@@ -55,7 +55,17 @@ export default function SignupScreen() {
   };
 
 const handleSignup = async () => {
-  // ... validation stays the same ...
+  if (!name.trim())     { Alert.alert('Missing', 'Please enter your name.');        return; }
+  if (!phone.trim())    { Alert.alert('Missing', 'Please enter your phone number.'); return; }
+  if (!username.trim()) { Alert.alert('Missing', 'Please choose a username.');      return; }
+  if (!gender)          { Alert.alert('Missing', 'Please select your gender.');     return; }
+  if (!age.trim())      { Alert.alert('Missing', 'Please enter your age.');         return; }
+
+  const ageNum = parseInt(age);
+  if (isNaN(ageNum) || ageNum < 13 || ageNum > 120) {
+    Alert.alert('Invalid age', 'Please enter a valid age (13–120).');
+    return;
+  }
 
   setSubmitting(true);
   try {
@@ -66,23 +76,55 @@ const handleSignup = async () => {
       phone:     phone.trim(),
       username:  username.trim(),
       gender,
-      age:       age,
+      age:       ageNum,
       photo:     photo ?? null,
       sports:    [],
       createdAt: new Date().toISOString(),
     };
 
-    // Save locally — that's it for now
+    // ── Save locally first so app works even if server is down ──
     await AsyncStorage.setItem('player_profile', JSON.stringify(profile));
-    router.replace('/home');
 
+    // ── Push to backend ──────────────────────────────────────────
+    const formData = new FormData();
+    formData.append('uid',      uid);
+    formData.append('name',     profile.name);
+    formData.append('phone',    profile.phone);
+    formData.append('username', profile.username);
+    formData.append('gender',   profile.gender);
+    formData.append('age',      String(profile.age));
+
+    if (photo) {
+      const filename = photo.split('/').pop() ?? 'photo.jpg';
+      const ext      = filename.split('.').pop() ?? 'jpg';
+      formData.append('photo', { uri: photo, name: filename, type: `image/${ext}` } as any);
+    }
+
+    const res = await fetch(`${BACKEND_URL}/api/signup`, {
+      method:  'POST',
+      headers: { 'Content-Type': 'multipart/form-data' },
+      body:    formData,
+    });
+
+    if (!res.ok) {
+      const err = await res.json();
+      // Username taken is the only hard block — everything else we allow through
+      if (res.status === 409) {
+        Alert.alert('Username taken', 'Please choose a different username.');
+        return;
+      }
+      console.warn('Backend signup warning:', err);
+    }
+
+    router.replace('/home');
   } catch (err: any) {
-    Alert.alert('Signup failed', err.message ?? 'Unknown error');
+    // Server unreachable — still proceed since we saved locally
+    console.warn('Backend unreachable, continuing offline:', err.message);
+    router.replace('/home');
   } finally {
     setSubmitting(false);
   }
 };
-
   return (
     <SafeAreaView style={s.safe}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
