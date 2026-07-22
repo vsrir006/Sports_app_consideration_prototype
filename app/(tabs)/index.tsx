@@ -1,98 +1,148 @@
-import { Image } from 'expo-image';
-import { Platform, StyleSheet } from 'react-native';
+import { useRouter } from 'expo-router';
+import React from 'react';
+import {
+  Pressable,
+  SafeAreaView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 
-import { HelloWave } from '@/components/hello-wave';
-import ParallaxScrollView from '@/components/parallax-scroll-view';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { Link } from 'expo-router';
+export default function WelcomeScreen() {
+  const router = useRouter();
 
-export default function HomeScreen() {
   return (
-    <ParallaxScrollView
-      headerBackgroundColor={{ light: '#A1CEDC', dark: '#1D3D47' }}
-      headerImage={
-        <Image
-          source={require('@/assets/images/partial-react-logo.png')}
-          style={styles.reactLogo}
-        />
-      }>
-      <ThemedView style={styles.titleContainer}>
-        <ThemedText type="title">Welcome!</ThemedText>
-        <HelloWave />
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 1: Try it</ThemedText>
-        <ThemedText>
-          Edit <ThemedText type="defaultSemiBold">app/(tabs)/index.tsx</ThemedText> to see changes.
-          Press{' '}
-          <ThemedText type="defaultSemiBold">
-            {Platform.select({
-              ios: 'cmd + d',
-              android: 'cmd + m',
-              web: 'F12',
-            })}
-          </ThemedText>{' '}
-          to open developer tools.
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <Link href="/modal">
-          <Link.Trigger>
-            <ThemedText type="subtitle">Step 2: Explore</ThemedText>
-          </Link.Trigger>
-          <Link.Preview />
-          <Link.Menu>
-            <Link.MenuAction title="Action" icon="cube" onPress={() => alert('Action pressed')} />
-            <Link.MenuAction
-              title="Share"
-              icon="square.and.arrow.up"
-              onPress={() => alert('Share pressed')}
-            />
-            <Link.Menu title="More" icon="ellipsis">
-              <Link.MenuAction
-                title="Delete"
-                icon="trash"
-                destructive
-                onPress={() => alert('Delete pressed')}
-              />
-            </Link.Menu>
-          </Link.Menu>
-        </Link>
+    <SafeAreaView style={styles.safe}>
+      <View style={styles.container}>
 
-        <ThemedText>
-          {`Tap the Explore tab to learn more about what's included in this starter app.`}
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 3: Get a fresh start</ThemedText>
-        <ThemedText>
-          {`When you're ready, run `}
-          <ThemedText type="defaultSemiBold">npm run reset-project</ThemedText> to get a fresh{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> directory. This will move the current{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> to{' '}
-          <ThemedText type="defaultSemiBold">app-example</ThemedText>.
-        </ThemedText>
-      </ThemedView>
-    </ParallaxScrollView>
+        {/* ── Header ── */}
+        <View style={styles.headerBlock}>
+          <Text style={styles.title}>Insert Title{'\n'}Here Later</Text>
+          <View style={styles.divider} />
+          <Text style={styles.subtitle}>Your sports community starts here</Text>
+        </View>
+
+        {/* ── Auth row ── */}
+        <View style={styles.authRow}>
+
+          <Pressable
+            style={({ pressed }) => [styles.authBtn, pressed && styles.pressed]}
+            onPress={() => router.push('/login')}
+          >
+            <Text style={styles.authBtnText}>Login</Text>
+          </Pressable>
+
+          <View style={styles.separator} />
+
+          <Pressable
+            style={({ pressed }) => [styles.authBtn, pressed && styles.pressed]}
+            onPress={() => router.push('/signup')}
+          >
+            <Text style={styles.authBtnText}>Sign Up</Text>
+          </Pressable>
+
+          <View style={styles.separator} />
+
+          <Pressable
+            style={({ pressed }) => [styles.skipBtn, pressed && styles.pressed]}
+            onPress={() => router.push('/home')}
+          >
+            <Text style={styles.skipBtnText}>Skip for Now</Text>
+          </Pressable>
+
+        </View>
+
+      </View>
+    </SafeAreaView>
   );
 }
 
+const BRAND   = '#1A73E8';
+const DARK    = '#0D0D0D';
+const GREY    = '#6B7280';
+const SURFACE = '#F5F7FA';
+
 const styles = StyleSheet.create({
-  titleContainer: {
+  safe: {
+    flex: 1,
+    backgroundColor: DARK,
+  },
+  container: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 28,
+    gap: 48,
+  },
+
+  /* header */
+  headerBlock: {
+    alignItems: 'center',
+    gap: 12,
+  },
+  title: {
+    fontSize: 42,
+    fontWeight: '900',
+    color: '#FFFFFF',
+    textAlign: 'center',
+    letterSpacing: -1,
+    lineHeight: 48,
+    textTransform: 'uppercase',
+  },
+  divider: {
+    width: 48,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: BRAND,
+  },
+  subtitle: {
+    fontSize: 14,
+    color: GREY,
+    letterSpacing: 0.5,
+    textTransform: 'uppercase',
+  },
+
+  /* auth row */
+  authRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    backgroundColor: '#1C1C1E',
+    borderRadius: 16,
+    paddingVertical: 8,
+    paddingHorizontal: 8,
+    gap: 4,
+    borderWidth: 1,
+    borderColor: '#2C2C2E',
   },
-  stepContainer: {
-    gap: 8,
-    marginBottom: 8,
+  authBtn: {
+    paddingVertical: 12,
+    paddingHorizontal: 20,
+    borderRadius: 10,
+    backgroundColor: BRAND,
   },
-  reactLogo: {
-    height: 178,
-    width: 290,
-    bottom: 0,
-    left: 0,
-    position: 'absolute',
+  authBtnText: {
+    color: '#FFFFFF',
+    fontWeight: '700',
+    fontSize: 15,
+  },
+  skipBtn: {
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    borderRadius: 10,
+  },
+  skipBtnText: {
+    color: GREY,
+    fontWeight: '500',
+    fontSize: 14,
+  },
+  separator: {
+    width: 1,
+    height: 20,
+    backgroundColor: '#2C2C2E',
+    marginHorizontal: 2,
+  },
+  pressed: {
+    opacity: 0.75,
+    transform: [{ scale: 0.97 }],
   },
 });
