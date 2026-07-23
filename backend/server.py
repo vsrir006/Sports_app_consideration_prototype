@@ -9,14 +9,18 @@ import requests
 from dotenv import load_dotenv
 from flask import Flask, jsonify, request
 from flask_cors import CORS
+from uuid import UUID
 
-from location_db import (
-    add_leaderboard_entry,
-    get_all_locations,
-    get_leaderboard,
-    get_location,
-    increment_recent_games,
+from database.routes.location_db import (
     upsert_location,
+    get_location,
+    get_all_locations,
+)
+
+from database.routes.user_db import (
+    create_user,
+    get_user,
+    get_user_by_username,
 )
 
 # ─── Setup ────────────────────────────────────────────────────────────────────
@@ -30,11 +34,11 @@ LOCAL_TZ = ZoneInfo("America/Los_Angeles")
 app = Flask(__name__)
 CORS(app)
 
-# ─── Data directories (users / photos) ───────────────────────────────────────
-DATA_DIR   = os.path.join(BASE_DIR, "data")
-PHOTOS_DIR = os.path.join(DATA_DIR, "photos")
-USERS_FILE = os.path.join(DATA_DIR, "users.json")
-os.makedirs(PHOTOS_DIR, exist_ok=True)
+# # ─── Data directories (users / photos) ───────────────────────────────────────
+# DATA_DIR   = os.path.join(BASE_DIR, "data")
+# PHOTOS_DIR = os.path.join(DATA_DIR, "photos")
+# USERS_FILE = os.path.join(DATA_DIR, "users.json")
+# os.makedirs(PHOTOS_DIR, exist_ok=True) old json paths
 
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -65,16 +69,16 @@ def get_place_hours(place_id: str):
         return None
 
 
-def load_users() -> dict:
-    if not os.path.exists(USERS_FILE):
-        return {}
-    with open(USERS_FILE, "r") as f:
-        return json.load(f)
+# def load_users() -> dict:
+#     if not os.path.exists(USERS_FILE):
+#         return {}
+#     with open(USERS_FILE, "r") as f:
+#         return json.load(f)
 
 
-def save_users(users: dict):
-    with open(USERS_FILE, "w") as f:
-        json.dump(users, f, indent=2)
+# def save_users(users: dict):
+#     with open(USERS_FILE, "w") as f:
+#         json.dump(users, f, indent=2)
 
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -86,46 +90,60 @@ def ping():
     return jsonify({"message": "Backend is alive"})
 
 @app.route("/api/add-sport", methods=["POST"])
-def add_sport():
-    data = request.get_json(silent=True)
-    if not data:
-        return jsonify({"error": "No JSON body received"}), 400
+# def add_sport():
+#     data = request.get_json(silent=True)
+#     if not data:
+#         return jsonify({"error": "No JSON body received"}), 400
 
-    uid        = data.get("uid")
-    sport      = data.get("sport")
-    skill_level     = data.get("skillLevel")
-    rating_system   = data.get("ratingSystem")
-    official_rating = data.get("officialRating")
+#     uid        = data.get("uid")
+#     sport      = data.get("sport")
+#     skill_level     = data.get("skillLevel")
+#     rating_system   = data.get("ratingSystem")
+#     official_rating = data.get("officialRating")
 
-    if not uid:
-        return jsonify({"error": "Missing uid"}), 400
-    if not sport:
-        return jsonify({"error": "Missing sport"}), 400
+#     if not uid:
+#         return jsonify({"error": "Missing uid"}), 400
+#     if not sport:
+#         return jsonify({"error": "Missing sport"}), 400
 
-    users = load_users()
-    if uid not in users:
-        return jsonify({"error": "User not found"}), 404
+#     user = get_user(UUID(uid))
 
-    new_sport = {"sport": sport}
-    if rating_system:
-        new_sport["ratingSystem"]   = rating_system
-        new_sport["officialRating"] = official_rating
-    else:
-        new_sport["skillLevel"] = skill_level
+#     if user is None:
+#         return jsonify({"error": "User not found"}), 404
 
-    # Avoid duplicate sport entries
-    existing_sports = users[uid].get("sports", [])
-    for i, s in enumerate(existing_sports):
-        if s["sport"] == sport:
-            existing_sports[i] = new_sport  # update existing
-            break
-    else:
-        existing_sports.append(new_sport)   # add new
+#     return jsonify({
+#         "uid": str(user.uid),
+#         "username": user.username,
+#         "email": user.email,
+#         "phone": user.phone,
+#         "rating": float(user.rating),
+#         "games_hosted": user.games_hosted,
+#         "games_joined": user.games_joined,
+#     }), 200
 
-    users[uid]["sports"] = existing_sports
-    save_users(users)
+#     new_sport = {"sport": sport}
+#     if rating_system:
+#         new_sport["ratingSystem"]   = rating_system
+#         new_sport["officialRating"] = official_rating
+#     else:
+#         new_sport["skillLevel"] = skill_level
 
-    return jsonify({"success": True, "sports": existing_sports}), 200
+#     # Avoid duplicate sport entries
+#     existing_sports = users[uid].get("sports", [])
+#     for i, s in enumerate(existing_sports):
+#         if s["sport"] == sport:
+#             existing_sports[i] = new_sport  # update existing
+#             break
+#     else:
+#         existing_sports.append(new_sport)   # add new
+
+#     users[uid]["sports"] = existing_sports
+#     save_users(users)
+
+#     return jsonify({"success": True, "sports": existing_sports}), 200
+
+
+
 @app.route("/api/find-game", methods=["POST"])
 def find_game():
     print("\n" + "─" * 50)
@@ -205,11 +223,12 @@ def find_game():
                 continue
 
             record = upsert_location(
-                name=place["name"],
-                lat=place_lat,
-                lng=place_lng,
-                sport=sport,
-                addr=place.get("vicinity", ""),
+                place_name=place["name"],
+                latitude=place_lat,
+                longitude=place_lng,
+                
+                address=place.get("vicinity", ""),
+                google_place_id=place["place_id"],
             )
 
             hours = get_place_hours(place["place_id"])
@@ -220,8 +239,8 @@ def find_game():
                 "hours": hours,
                 "lat": place_lat,
                 "lng": place_lng,
-                "location_id": record["location_id"],
-                "sports": record["sports"],
+                "location_id": record.location_id,
+                
             })
         next_page_token = places_data.get("next_page_token")
         if not next_page_token:
@@ -247,25 +266,38 @@ def select_venue():
     if missing:
         return jsonify({"error": f"Missing fields: {missing}"}), 400
 
-    increment_recent_games(data["place_name"], data["lat"], data["lng"])
-    return jsonify({"success": True}), 200
+    # increment_times_used(location_id)
+    # return jsonify({"success": True}), 200
 
 
 @app.route("/api/location/<location_id>", methods=["GET"])
 def get_location_detail(location_id):
     """Return full record for a single location by its DB id."""
-    db = {loc["location_id"]: loc for loc in get_all_locations()}
-    if location_id not in db:
-        return jsonify({"error": "Location not found"}), 404
-    return jsonify(db[location_id]), 200
+    location = get_location(location_id)
 
+    if location is None:
+        return jsonify({"error": "Location not found"}),404
 
+    return jsonify({
+
+        "location_id": location.location_id,
+
+        "place_name": location.place_name,
+
+        "address": location.address,
+
+        "latitude": location.latitude,
+
+        "longitude": location.longitude,
+
+        "times_used": location.times_used,
+
+    }),200
+
+"""
 @app.route("/api/location/<location_id>/leaderboard", methods=["GET"])
 def location_leaderboard(location_id):
-    """
-    Return leaderboard for a location.
-    Optional query param: ?sport=Basketball
-    """
+   
     sport  = request.args.get("sport")
     db     = {loc["location_id"]: loc for loc in get_all_locations()}
     if location_id not in db:
@@ -277,38 +309,38 @@ def location_leaderboard(location_id):
         board = [e for e in board if e["sport"] == sport]
     board  = sorted(board, key=lambda e: e["player_rate"], reverse=True)
     return jsonify({"leaderboard": board}), 200
-
+"""
 
 @app.route("/api/location/<location_id>/leaderboard", methods=["POST"])
-def add_leaderboard(location_id):
-    """
-    Body: { sport, player_name, player_uid, player_rate }
-    Adds or updates a leaderboard entry.
-    """
-    data = request.get_json(silent=True)
-    if not data:
-        return jsonify({"error": "No JSON body received"}), 400
+# def add_leaderboard(location_id):
+#     """
+#     Body: { sport, player_name, player_uid, player_rate }
+#     Adds or updates a leaderboard entry.
+#     """
+#     data = request.get_json(silent=True)
+#     if not data:
+#         return jsonify({"error": "No JSON body received"}), 400
 
-    required = ["sport", "player_name", "player_uid", "player_rate"]
-    missing  = [k for k in required if k not in data]
-    if missing:
-        return jsonify({"error": f"Missing fields: {missing}"}), 400
+#     required = ["sport", "player_name", "player_uid", "player_rate"]
+#     missing  = [k for k in required if k not in data]
+#     if missing:
+#         return jsonify({"error": f"Missing fields: {missing}"}), 400
 
-    db = {loc["location_id"]: loc for loc in get_all_locations()}
-    if location_id not in db:
-        return jsonify({"error": "Location not found"}), 404
+#     db = {loc["location_id"]: loc for loc in get_all_locations()}
+#     if location_id not in db:
+#         return jsonify({"error": "Location not found"}), 404
 
-    record = db[location_id]
-    result = add_leaderboard_entry(
-        name        = record["name"],
-        lat         = record["lat"],
-        lng         = record["lng"],
-        sport       = data["sport"],
-        player_name = data["player_name"],
-        player_uid  = data["player_uid"],
-        player_rate = int(data["player_rate"]),
-    )
-    return jsonify({"success": True, "location": result}), 200
+#     record = db[location_id]
+#     result = add_leaderboard_entry(
+#         name        = record.name,
+#         lat         = record.lat,
+#         lng         = record.lng,
+#         sport       = data["sport"],
+#         player_name = data["player_name"],
+#         player_uid  = data["player_uid"],
+#         player_rate = int(data["player_rate"]),
+#     )
+#     return jsonify({"success": True, "location": result}), 200
 
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -336,19 +368,17 @@ def signup():
     except ValueError:
         return jsonify({"error": "Age must be a number"}), 400
 
-    users = load_users()
-    for existing in users.values():
-        if existing.get("username", "").lower() == username.lower():
-            return jsonify({"error": "Username already taken"}), 409
+    user = create_user(
+        username=username,
+        email=request.form.get("email"),
+        phone=phone,
+    )
 
-    photo_path = None
-    if "photo" in request.files:
-        file       = request.files["photo"]
-        ext        = file.filename.rsplit(".", 1)[-1] if "." in file.filename else "jpg"
-        filename   = f"{uid}.{ext}"
-        photo_path = os.path.join(PHOTOS_DIR, filename)
-        file.save(photo_path)
-        photo_path = f"data/photos/{filename}"
+    
+
+
+
+
 
     profile = {
         "uid":       uid,
@@ -357,24 +387,37 @@ def signup():
         "username":  username,
         "gender":    gender,
         "age":       age,
-        "photo":     photo_path,
         "sports":    [],
         "createdAt": datetime.now(LOCAL_TZ).isoformat(),
     }
 
-    users[uid] = profile
-    save_users(users)
+    user = create_user(
+        username=username,
+        email=request.form.get("email"),
+        phone=phone,
+    )
+
+    
+    
     return jsonify({"success": True, "profile": profile}), 201
 
 
 @app.route("/api/user/<uid>", methods=["GET"])
-def get_user(uid):
-    users = load_users()
-    if uid not in users:
+def get_user_route(uid):
+    user = get_user(UUID(uid))
+
+    if user is None:
         return jsonify({"error": "User not found"}), 404
-    return jsonify(users[uid]), 200
 
-
+    return jsonify({
+        "uid": str(user.uid),
+        "username": user.username,
+        "email": user.email,
+        "phone": user.phone,
+        "games_hosted": user.games_hosted,
+        "games_joined": user.games_joined,
+        "reliability_score": float(user.reliability_score),
+    }), 200
 # ══════════════════════════════════════════════════════════════════════════════
 #  RUN
 # ══════════════════════════════════════════════════════════════════════════════
