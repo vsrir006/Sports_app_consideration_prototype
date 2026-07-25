@@ -78,7 +78,11 @@ class User(Base):
         nullable=False,
         server_default=func.now(),
     )
-
+    sports = relationship(
+        "UserSport",
+        back_populates="user",
+        cascade="all, delete-orphan",
+    )
     # ── Relationships ─────────────────────────────────────────────────────────
     # hosted_games = relationship(
     #     "Game",

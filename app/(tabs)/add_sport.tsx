@@ -1,3 +1,4 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useRouter } from 'expo-router';
 import React, { useCallback, useState } from 'react';
 import {
@@ -14,9 +15,9 @@ import {
   View,
 } from 'react-native';
 
-// ─── replace with your actual backend URL ───────────────────────────────────
-const BACKEND_URL = 'https://your-backend.com/api/add-sport';
-// ────────────────────────────────────────────────────────────────────────────
+// ─── replace with your actual backend URL ──────────
+const BACKEND_URL = 'http://backendIP:5000/api/add_sport';
+
 
 // Sports that use their own official rating systems
 type RatingSystem = {
@@ -86,7 +87,7 @@ export default function AddSportScreen() {
 
   const handleSubmit = useCallback(async () => {
     if (!sport) { Alert.alert('Missing info', 'Please select a sport.'); return; }
-
+    
     if (usesOfficial && !officialRating.trim()) {
       Alert.alert('Missing info', `Please enter your ${ratingSystem!.name} rating.`);
       return;
@@ -105,13 +106,35 @@ export default function AddSportScreen() {
       } else {
         body.skillLevel = skillLevel;
       }
+      const userString = await AsyncStorage.getItem('player_profile');
 
-      const res = await fetch(BACKEND_URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
+      if (!userString) {
+        Alert.alert("Error", "Please log in again.");
+        return;
+      }
+
+      const user = JSON.parse(userString);
+      const uid = user.uid;
+
+
+      await fetch(`${BACKEND_URL}`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          uid,
+          sport,
+          ratingSystem: usesOfficial
+              ? ratingSystem?.name
+              : "native",
+          officialRating: usesOfficial
+              ? Number(officialRating)
+              : null,
+        }),
       });
-      if (!res.ok) throw new Error(`Server error ${res.status}`);
+
+      
 
       Alert.alert('Sport added! 🎉', `${sport} has been added to your profile.`, [
         { text: 'OK', onPress: () => router.back() },
@@ -121,6 +144,7 @@ export default function AddSportScreen() {
     } finally {
       setSubmitting(false);
     }
+
   }, [sport, skillLevel, officialRating, usesOfficial, ratingSystem, router]);
 
   // Reset skill/rating when sport changes
