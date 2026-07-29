@@ -43,6 +43,15 @@ from database.structs_py.location import Location
 # =============================================================================
 # PUBLIC API
 # =============================================================================
+from sqlalchemy.orm import Session
+
+from database.db import SessionLocal
+from database.structs_py.location import Location
+
+
+# =============================================================================
+# PUBLIC API
+# =============================================================================
 
 def upsert_location(
     place_name: str,
@@ -50,10 +59,14 @@ def upsert_location(
     latitude: float,
     longitude: float,
     google_place_id: str,
+    sport: str,
 ) -> Location:
     """
     Insert a location if it doesn't already exist.
-    Otherwise increment times_used.
+
+    If it already exists:
+        • increment times_used
+        • append the searched sport if it isn't already stored
     """
 
     session: Session = SessionLocal()
@@ -68,6 +81,10 @@ def upsert_location(
         if location:
             location.times_used += 1
 
+            if location.sports is None:
+                location.sports = []
+            if sport not in location.sports:
+                location.sports = location.sports + [sport]
         else:
             location = Location(
                 place_name=place_name,
@@ -76,11 +93,13 @@ def upsert_location(
                 longitude=longitude,
                 google_place_id=google_place_id,
                 times_used=1,
+                sports=[sport],
             )
 
             session.add(location)
 
         session.commit()
+        print(location.sports)
         session.refresh(location)
 
         return location

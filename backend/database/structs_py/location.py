@@ -16,8 +16,9 @@ from sqlalchemy import (
     Float,
     Integer,
     DateTime,
+    
 )
-
+from sqlalchemy.dialects.postgresql import ARRAY
 from database.db import Base
 
 
@@ -56,12 +57,16 @@ class Location(Base):
         Integer,
         default=0
     )
-
+    sports = Column(
+         ARRAY(Text),
+        nullable =False,
+        default = list
+    )
     def __repr__(self):
         return (
-            f"<Location("
-            f"id='{self.location_id}', "
-            f"name='{self.name}', "
+            f"<Location_id='{self.location_id}', "
+            f"name='{self.place_name}', "
             f"lat={self.latitude}, "
             f"lng={self.longitude})>"
+            f"sports={self.sports}"
         )
