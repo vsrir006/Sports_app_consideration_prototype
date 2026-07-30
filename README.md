@@ -1,50 +1,43 @@
-# Welcome to your Expo app 👋
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+# Sports App — how to get this running on your machine
+ 
+This is the pickup sports game app I've been building. It's a React Native/Expo frontend talking to a Flask backend backed by Postgres, plus Google Places for finding nearby venues. Still very much a work in progress, so a few things are a bit janky.
 
-## Get started
-
-1. Install dependencies
-
-   ```bash
-   npm install
-   ```
-
-2. Start the app
-
-   ```bash
-   npx expo start
-   ```
-
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
-
+## What you'll need first
+ 
+- Node.js  - https://nodejs.org/en/download 
+- Python 3.10+ - this is installed on your terminal
+- Postgres running locally - https://www.postgresql.org/download/ if you don't already have it, this holds all our tables to create the tables, you'll find the up to date schemes in the SQL implementation branch as it is subject to constant changes the most recent changes should be posted to SQL_implementation. once postgres is installed create a new database called sports_app and run that query in schema.sql under backend/database. remember your password you will need to insert that in your db.py to make sure your PostgreSQL storage runs properly. 
+- A Google Places API key (ask me for one, or make your own in Google Cloud) - store this in a .env with something like API_KEY= "insertAPIkey" 
+- requirements:
+  Before running the backend, you will need to install a few requirements: 
+   Flask
+   flask-cors
+   python-dotenv
+   requests
+   SQLAlchemy
+   psycopg2-binary
+   google-auth
+   google-api-python-client
+   These are all the requirements I can remember; if there are any missing, the error message should tell you what you're missing. I had to install them individually, so I didn't make a requirements.txt. It might be easier to just put them in a file called requirements.txt and install that instead of doing them individually.
+# Running the app
+To run the front end, from root run
 ```bash
-npm run reset-project
+npm install
+npx expo start
 ```
-
-This command will move the starter code to the **app-example** directory and create a blank **app** directory where you can start developing.
-
-## Learn more
-
-To learn more about developing your project with Expo, look at the following resources:
-
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
-
-## Join the community
-
-Join our community of developers creating universal apps.
-
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+to get the backend working: 
+Note this is Windows-specific. 
+```bash
+cd backend
+python -m venv venv
+source venv/bin/activate 
+pip install all the requirements I mentioned individually or:  pip install -r whatever.txtfiletheyarein.
+python server.py
+```
+Before this can work, since this is still mid-development, several frontend files have a hard-coded backend path seen as 
+```bash
+const BACKEND_URL = 'http://serverIPgit :5000'; 
+```
+You will find these files under /app/(tabs). To get your server IP, just open Command Prompt and type ipconfig, then copy your IPv4 address 
+You should be all good to run now. Let me know if there are any issues with your setup. 
