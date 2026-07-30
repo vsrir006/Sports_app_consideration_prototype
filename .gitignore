@@ -29,7 +29,8 @@ yarn-error.*
 # macOS
 .DS_Store
 *.pem
-
+spreadsheet.env
+.env
 # local env files
 .env*.local
 
