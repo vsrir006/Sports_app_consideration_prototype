@@ -12,13 +12,21 @@ This is the pickup sports game app I've been building. It's a React Native/Expo 
 - requirements:
   Before running the backend, you will need to install a few requirements: 
    Flask
+  
    flask-cors
+  
    python-dotenv
+  
    requests
+  
    SQLAlchemy
+  
    psycopg2-binary
+  
    google-auth
+  
    google-api-python-client
+  
    These are all the requirements I can remember; if there are any missing, the error message should tell you what you're missing. I had to install them individually, so I didn't make a requirements.txt. It might be easier to just put them in a file called requirements.txt and install that instead of doing them individually.
 # Running the app
 To run the front end, from root run
