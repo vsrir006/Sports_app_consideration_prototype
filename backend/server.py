@@ -99,9 +99,7 @@ def get_place_hours(place_id: str):
 #         json.dump(users, f, indent=2)
 
 
-# ══════════════════════════════════════════════════════════════════════════════
 #  LOCATION ROUTES
-# ══════════════════════════════════════════════════════════════════════════════
 @app.route("/api/ping", methods=["GET"])
 def ping():
     print("PING RECEIVED")
@@ -311,7 +309,7 @@ def location_leaderboard(location_id):
     return jsonify({"leaderboard": board}), 200
 """
 
-@app.route("/api/location/<location_id>/leaderboard", methods=["POST"])
+#@app.route("/api/location/<location_id>/leaderboard", methods=["POST"])
 # def add_leaderboard(location_id):
 #     """
 #     Body: { sport, player_name, player_uid, player_rate }
@@ -343,9 +341,8 @@ def location_leaderboard(location_id):
 #     return jsonify({"success": True, "location": result}), 200
 
 
-# ══════════════════════════════════════════════════════════════════════════════
-#  USER ROUTES
-# ══════════════════════════════════════════════════════════════════════════════
+
+#  USER ROUTES -pertains to all accses to the user table
 
 @app.route("/api/signup", methods=["POST"])
 def signup():
@@ -377,12 +374,6 @@ def signup():
         "success": True,
         "uid": str(user.uid)
     }), 201
-
-    
-
-
-
-
 
     profile = {
         "uid":       uid,
