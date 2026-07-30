@@ -11,6 +11,7 @@ This is the pickup sports game app I've been building. It's a React Native/Expo 
 - A Google Places API key (ask me for one, or make your own in Google Cloud) - store this in a .env with something like API_KEY= "insertAPIkey" 
 - requirements:
   Before running the backend, you will need to install a few requirements: 
+
    Flask
   
    flask-cors
