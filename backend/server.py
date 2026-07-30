@@ -15,7 +15,7 @@ from database.routes.game_db import (
     create_game,
     join_game,
     get_game,
-    get_games_by_location,
+    #get_games_by_location,
     find_games_in_radius,
     get_user_hosted_games,
     get_user_joined_games,
@@ -25,14 +25,14 @@ from database.routes.game_db import (
 from database.routes.location_db import (
     upsert_location,
     get_location,
-    get_all_locations,
+    #get_all_locations,
 )
 
 from database.routes.UserSports_db import (
     add_user_sport,
     get_all_user_sports,
-    get_user_sport,
-    update_rating,
+    #get_user_sport,
+    #update_rating,
 )
 
 from database.routes.user_db import (
