@@ -15,7 +15,7 @@ import {
   View,
 } from 'react-native';
 
-const BACKEND_URL = 'http://192.168.31.204:5000';
+const BACKEND_URL = 'http://serverIPgit :5000';
 
 const SPORTS = [
   'Basketball','Soccer','Baseball','Volleyball','Tennis',

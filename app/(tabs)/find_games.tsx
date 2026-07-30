@@ -16,7 +16,7 @@ import {
   View,
 } from 'react-native';
 
-const BACKEND_URL = 'http://192.168.31.204:5000/api/find-game';
+const BACKEND_URL = 'http://backedIP:5000/api/find-game';
 
 const SPORTS = [
   'Basketball', 'Soccer', 'Baseball', 'Volleyball',

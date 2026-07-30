@@ -12,7 +12,7 @@ import {
     View,
 } from 'react-native';
 
-const BACKEND_URL = 'http://192.168.31.204:5000';
+const BACKEND_URL = 'http://serverIP:5000';
 
 type Game = {
   game_id:         number;

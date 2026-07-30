@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import DateTimePicker from '@react-native-community/datetimepicker';
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import React, { useEffect, useState } from 'react';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import React, { useCallback, useState } from 'react';
 import {
     ActivityIndicator,
     Alert,
@@ -16,8 +16,7 @@ import {
     TextInput,
     View,
 } from 'react-native';
-
-const BACKEND_URL = 'http://192.168.31.204:5000';
+const BACKEND_URL = 'http://BackedIP:5000';
 
 const SPORTS = [
   'Basketball','Soccer','Baseball','Volleyball','Tennis',
@@ -59,23 +58,18 @@ export default function CreateGameScreen() {
   const [showTimePicker, setShowTimePicker] = useState(false);
 
   // Load profile + selected location from params
-  useEffect(() => {
-    AsyncStorage.getItem('player_profile').then(raw => {
-      if (raw) setProfile(JSON.parse(raw));
-    });
+    useFocusEffect(
+        useCallback(() => {
+            AsyncStorage.getItem('player_profile').then(raw => {
+                if (raw) setProfile(JSON.parse(raw));
+            });
 
-    if (params.selected_location) {
-      try {
-        setLocation(JSON.parse(params.selected_location));
-      } catch {}
-    } else {
-      // Check if there's a cached selection
-      AsyncStorage.getItem('selected_venue').then(raw => {
-        if (raw) setLocation(JSON.parse(raw));
-      });
-    }
-  }, []);
-
+            AsyncStorage.getItem('selected_venue').then(raw => {
+                if (raw) setLocation(JSON.parse(raw));
+                else setLocation(null);  // clear it if nothing is stored
+            });
+        }, [])
+    );
   // Check if selected time is within location hours
   const isTimeAllowed = (): boolean => {
     if (!location?.hours?.length) return true; // no hours data — allow all
