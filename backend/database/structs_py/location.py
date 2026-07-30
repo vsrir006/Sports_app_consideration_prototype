@@ -58,7 +58,7 @@ class Location(Base):
         default=0
     )
     sports = Column(
-         ARRAY(Text),
+        ARRAY(Text),
         nullable =False,
         default = list
     )

@@ -15,9 +15,11 @@ type Tile = { label: string; route: string; accent: string };
 const TILES: Tile[] = [
   
   
-  { label: 'Create Game',   route: '/find_games',  accent: '#1A73E8' },
-  { label: 'Manage Teams',  route: '/create_team', accent: '#1A73E8' },
-  { label: 'Add Sport',    route: '/add_sport',   accent: '#1A73E8' },
+  { label: 'Create Game',   route: '/find_games',  accent: '#1A73E8'  },
+  { label: 'Manage Teams',  route: '/create_team', accent: '#1A73E8'  },
+  { label: 'Add Sport',     route: '/add_sport',   accent: '#1A73E8'  },
+  { label: 'join game',     route: '/join_game',   accent: '#1A73E8'  },
+  { label: 'active_games',  route: '/active_games',accent: '#1A73E8'  },
 ];
 
 export default function HomeScreen() {

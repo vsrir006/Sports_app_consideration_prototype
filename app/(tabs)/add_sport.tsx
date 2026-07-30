@@ -16,7 +16,7 @@ import {
 } from 'react-native';
 
 // ─── replace with your actual backend URL ──────────
-const BACKEND_URL = 'http://backendIP:5000/api/add_sport';
+const BACKEND_URL = 'http://192.168.31.204:5000/api/add_sport';
 
 
 // Sports that use their own official rating systems

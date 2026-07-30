@@ -11,6 +11,17 @@ from flask import Flask, jsonify, request
 from flask_cors import CORS
 from uuid import UUID
 
+from database.routes.game_db import (
+    create_game,
+    join_game,
+    get_game,
+    get_games_by_location,
+    find_games_in_radius,
+    get_user_hosted_games,
+    get_user_joined_games,
+    cancel_game,
+)
+
 from database.routes.location_db import (
     upsert_location,
     get_location,
@@ -435,6 +446,110 @@ def get_user_route(uid):
         "games_joined": user.games_joined,
         "reliability_score": float(user.reliability_score),
     }), 200
+
+
+
+    # game booking and editing related routes. 
+@app.route("/api/games", methods=["POST"])
+def api_create_game():
+    data = request.get_json(silent=True)
+    if not data:
+        return jsonify({"error": "No JSON body received"}), 400
+
+    required = ["host_uid", "host_username", "game_sport", "location_id", "scheduled_time", "max_players"]
+    missing  = [k for k in required if not data.get(k)]
+    if missing:
+        return jsonify({"error": f"Missing fields: {missing}"}), 400
+
+    try:
+        scheduled_time = datetime.fromisoformat(data["scheduled_time"].replace("Z", "+00:00"))
+    except ValueError:
+        return jsonify({"error": "Invalid scheduled_time. Use ISO 8601."}), 400
+
+    result = create_game(
+        host_uid               = data["host_uid"],
+        host_username          = data["host_username"],
+        host_rating            = float(data.get("host_rating", 700)),
+        game_name              = data.get("game_name", f"{data['game_sport']} game"),
+        game_sport             = data["game_sport"],
+        location_id            = int(data["location_id"]),
+        location_lat           = float(data.get("location_lat", 0)),
+        location_lng           = float(data.get("location_lng", 0)),
+        scheduled_time         = scheduled_time,
+        max_players            = int(data["max_players"]),
+        game_time              = data.get("game_time", ""),
+        is_private             = bool(data.get("is_private", False)),
+        is_rated               = bool(data.get("is_rated", True)),
+        rating_restricted      = bool(data.get("rating_restricted", False)),
+        minimum_rating         = float(data["minimum_rating"]) if data.get("minimum_rating") else None,
+        maximum_rating         = float(data["maximum_rating"]) if data.get("maximum_rating") else None,
+        join_requires_approval = bool(data.get("join_requires_approval", False)),
+    )
+    return jsonify({"success": True, "game": result}), 201
+
+
+@app.route("/api/games/nearby", methods=["GET"])
+def api_find_games_nearby():
+    try:
+        lat    = float(request.args.get("latitude",  0))
+        lng    = float(request.args.get("longitude", 0))
+        radius = float(request.args.get("radius",   10))
+        sport  = request.args.get("sport") or None
+    except ValueError:
+        return jsonify({"error": "latitude, longitude, radius must be numbers"}), 400
+
+    games = find_games_in_radius(lat, lng, radius, sport)
+    return jsonify({"games": games}), 200
+
+
+@app.route("/api/games/<int:game_id>", methods=["GET"])
+def api_get_game(game_id):
+    game = get_game(game_id)
+    if not game:
+        return jsonify({"error": "Game not found"}), 404
+    return jsonify(game), 200
+
+
+@app.route("/api/games/<int:game_id>/join", methods=["POST"])
+def api_join_game(game_id):
+    data = request.get_json(silent=True)
+    if not data:
+        return jsonify({"error": "No JSON body received"}), 400
+
+    required = ["player_uid", "player_username"]
+    missing  = [k for k in required if not data.get(k)]
+    if missing:
+        return jsonify({"error": f"Missing fields: {missing}"}), 400
+
+    result = join_game(
+        game_id         = game_id,
+        player_uid      = data["player_uid"],
+        player_username = data["player_username"],
+        player_rating   = float(data.get("player_rating", 700)),
+    )
+    if "error" in result:
+        return jsonify(result), 400
+    return jsonify(result), 200
+
+
+@app.route("/api/games/<int:game_id>/cancel", methods=["POST"])
+def api_cancel_game(game_id):
+    data = request.get_json(silent=True)
+    if not data or "requesting_uid" not in data:
+        return jsonify({"error": "Missing requesting_uid"}), 400
+
+    result = cancel_game(game_id, data["requesting_uid"])
+    if "error" in result:
+        return jsonify(result), 403
+    return jsonify(result), 200
+
+
+@app.route("/api/user/<uid>/games", methods=["GET"])
+def api_user_games(uid):
+    """Returns both hosted and joined games for a user."""
+    hosted = get_user_hosted_games(uid)
+    joined = [g for g in get_user_joined_games(uid) if g["host_uid"] != uid]
+    return jsonify({"hosted": hosted, "joined": joined}), 200
 #execute command
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=5000, debug=True)
