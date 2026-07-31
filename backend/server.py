@@ -375,26 +375,6 @@ def signup():
         "uid": str(user.uid)
     }), 201
 
-    profile = {
-        "uid":       uid,
-        "name":      name,
-        "phone":     phone,
-        "username":  username,
-        "gender":    gender,
-        "age":       age,
-        "sports":    [],
-        "createdAt": datetime.now(LOCAL_TZ).isoformat(),
-    }
-
-    user = create_user(
-        username=username,
-        email=request.form.get("email"),
-        phone=phone,
-    )
-
-    
-    
-    return jsonify({"success": True, "profile": profile}), 201
 
 # retrival route for users loading their sport data.
 @app.route("/api/user/<uid>/sports", methods=["GET"])

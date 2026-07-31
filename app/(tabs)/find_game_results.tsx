@@ -2,17 +2,17 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-    ActivityIndicator,
-    Alert,
-    Pressable,
-    SafeAreaView,
-    ScrollView,
-    StyleSheet,
-    Text,
-    View,
+  ActivityIndicator,
+  Alert,
+  Pressable,
+  SafeAreaView,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
 } from 'react-native';
 
-const BACKEND_URL = 'http://serverIP:5000';
+const BACKEND_URL = 'http://deviceIP:5000';
 
 type Game = {
   game_id:         number;
@@ -72,7 +72,12 @@ export default function FindGameResultsScreen() {
 
   useFocusEffect(
     useCallback(() => {
-      if (incomingGames.length === 0) {
+      const cameFromSearch =
+        games !== undefined &&
+        radius !== undefined &&
+        sport !== undefined;
+
+      if (!cameFromSearch) {
         AsyncStorage.getItem('last_game_results').then(raw => {
           if (raw) {
             const cached = JSON.parse(raw);
