@@ -85,8 +85,16 @@ export default function GameResultsScreen() {
         { text: 'Cancel', style: 'cancel' },
         {
           text: 'Select This Venue',
-          onPress: () => {
-            Alert.alert('Venue selected!', loc.place_name);
+          onPress: async () => {
+            
+            await AsyncStorage.setItem('selected_venue', JSON.stringify({
+              place_name:  loc.place_name,
+              location_id: loc.location_id,
+              lat:         loc.lat,
+              lng:         loc.lng,
+              hours:       loc.hours ?? [],
+            }));
+            router.push('/create_game');
           },
         },
       ],

@@ -26,7 +26,9 @@ export default function TabLayout() {
       <Tabs.Screen name="find_games"   options={{ title: 'Find Game',  href: null, tabBarIcon: ({ color }) => <IconSymbol size={28} name="magnifyingglass"  color={color} /> }} />
       <Tabs.Screen name="add_sport"    options={{ title: 'Add Sport',  href: null, tabBarIcon: ({ color }) => <IconSymbol size={28} name="plus.circle.fill" color={color} /> }} />
       <Tabs.Screen name="game_results" options={{ title: 'Results',    href: null, tabBarIcon: ({ color }) => <IconSymbol size={28} name="list.bullet"      color={color} /> }} />
-
+      <Tabs.Screen name="create_game"      options={{ title: 'Create Game',      href: null }} />
+      <Tabs.Screen name="join_game"        options={{ title: 'Join Game',        href: null }} />
+      <Tabs.Screen name="find_game_results"options={{ title: 'Available Games',  href: null }} />
     </Tabs>
   );
 }

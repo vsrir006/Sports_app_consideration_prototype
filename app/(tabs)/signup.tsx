@@ -17,21 +17,18 @@ import {
   View,
 } from 'react-native';
 
-const BACKEND_URL = 'http:// 172.20.10.12:5000/api/signup';
+const BACKEND_URL = 'http:/backendIP:5000/api';
 
 const GENDERS = ['Male', 'Female', 'Non-binary', 'Prefer not to say'];
 
-function generateUID(): string {
-  const ts   = Date.now().toString(36).toUpperCase();
-  const rand = Math.random().toString(36).substring(2, 6).toUpperCase();
-  return (ts + rand).substring(0, 13).padEnd(13, '0');
-}
+
 
 export default function SignupScreen() {
   const router = useRouter();
 
   const [name, setName]             = useState('');
   const [phone, setPhone]           = useState('');
+  const [email, setEmail]           = useState("");
   const [username, setUsername]     = useState('');
   const [gender, setGender]         = useState('');
   const [genderOpen, setGenderOpen] = useState(false);
@@ -69,7 +66,11 @@ const handleSignup = async () => {
 
   setSubmitting(true);
   try {
-    const uid = generateUID();
+    const uid = "temp"  //DONT TOUCH THIS LINE IT IS INCREDIBLY REDUNDANT YES BUT IF REMOVED 
+                        // I WILL HAVE TO REDESIGN THE SERVER PYTHON FILES INPUT HANDELING 
+                        // AS WELL. THIS GETS IGNORED ON THE BACKEND RIGHT NOW AND A USER ID IS 
+                        // GENERATED THERE THAT WILL BE PULLED AND TEMP OVERWRITTEN. 
+                        // A LOT OF THINGS BREAK IF THIS IS REMOVED.
     const profile = {
       uid,
       name:      name.trim(),
@@ -89,6 +90,7 @@ const handleSignup = async () => {
     const formData = new FormData();
     formData.append('uid',      uid);
     formData.append('name',     profile.name);
+    formData.append("email",    email);
     formData.append('phone',    profile.phone);
     formData.append('username', profile.username);
     formData.append('gender',   profile.gender);
@@ -100,14 +102,23 @@ const handleSignup = async () => {
       formData.append('photo', { uri: photo, name: filename, type: `image/${ext}` } as any);
     }
 
-    const res = await fetch(`${BACKEND_URL}/api/signup`, {
+    const res = await fetch(`${BACKEND_URL}/signup`, {
       method:  'POST',
       headers: { 'Content-Type': 'multipart/form-data' },
       body:    formData,
     });
+    const data = await res.json();
+    if (data.uid) {
+      profile.uid = data.uid;
+    }
+
+    await AsyncStorage.setItem(
+      'player_profile',
+      JSON.stringify(profile)
+    );
 
     if (!res.ok) {
-      const err = await res.json();
+      const err = data;
       // Username taken is the only hard block — everything else we allow through
       if (res.status === 409) {
         Alert.alert('Username taken', 'Please choose a different username.');
@@ -162,7 +173,17 @@ const handleSignup = async () => {
               <TextInput style={s.input} placeholder="@yourhandle" placeholderTextColor="#444"
                 value={username} onChangeText={setUsername} autoCapitalize="none" autoCorrect={false} />
             </View>
+              <Text style={s.field}>Email</Text>
 
+              <TextInput
+                style={s.input}
+                placeholder="Enter your email"
+                placeholderTextColor="#888"
+                keyboardType="email-address"
+                autoCapitalize="none"
+                value={email}
+                onChangeText={setEmail}
+            />
             <View style={s.field}>
               <Text style={s.fieldLabel}>PHONE NUMBER</Text>
               <TextInput style={s.input} placeholder="(555) 000-0000" placeholderTextColor="#444"
