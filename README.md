@@ -1,16 +1,16 @@
 
 # Sports App — how to get this running on your machine
  
-This is the pickup sports game app I've been building. It's a React Native/Expo frontend talking to a Flask backend backed by Postgres, plus Google Places for finding nearby venues. Still very much a work in progress, so a few things are a bit janky.
+This is the pickup sports game app I've been building. The app lets you coordinate games and also lets you meet new people through games. It's a React Native/Expo frontend talking to a Flask backend backed by Postgres, plus Google Places for finding nearby venues. Still very much a work in progress, so a few things are a bit janky.
 
 ## What you'll need first
  
 - Node.js  - https://nodejs.org/en/download 
-- Python 3.10+ - this is just your python version
+- Python 3.10+ - this is just your Python version
 - Postgres running locally - https://www.postgresql.org/download/ if you don't already have it, this holds all our tables to create the tables, you'll find the up to date schemes in the SQL implementation branch as it is subject to constant changes the most recent changes should be posted to SQL_implementation. once postgres is installed create a new database called sports_app and run that query in schema.sql under backend/database. remember your password you will need to insert that in your db.py to make sure your PostgreSQL storage runs properly. 
 - A Google Places API key (ask me for one, or make your own in Google Cloud) - store this in a .env with something like API_KEY= "insertAPIkey" 
 - requirements:
-On your phone install the expo go app. 
+On your phone install the Expo Go app. 
 When you eventually run npm expo start, you will have to scan the QR code on your phone. That will start the app's frontend in the Expo Go app. This makes testing much easier compared to doing it in a browser.
 
 
