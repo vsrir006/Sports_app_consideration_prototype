@@ -12,7 +12,7 @@ import {
   View,
 } from 'react-native';
 
-const BACKEND_URL = 'http://deviceIP:5000';
+const BACKEND_URL = 'http://IP:5000';
 
 type Game = {
   game_id:         number;
@@ -67,6 +67,9 @@ export default function FindGameResultsScreen() {
       AsyncStorage.setItem('last_game_results', JSON.stringify({
         games: incomingGames, radius, sport, lat, lng,
       }));
+    }
+    else {
+      AsyncStorage.removeItem('last_game_results');
     }
   }, [games]);
 

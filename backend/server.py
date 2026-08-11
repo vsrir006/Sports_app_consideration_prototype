@@ -21,6 +21,7 @@ from database.routes.game_db import (
     get_user_joined_games,
     cancel_game,
 )
+from database.routes.valhalla import get_matrix
 
 from database.routes.location_db import (
     upsert_location,
@@ -87,18 +88,6 @@ def get_place_hours(place_id: str):
         return None
 
 
-# def load_users() -> dict:
-#     if not os.path.exists(USERS_FILE):
-#         return {}
-#     with open(USERS_FILE, "r") as f:
-#         return json.load(f)
-
-
-# def save_users(users: dict):
-#     with open(USERS_FILE, "w") as f:
-#         json.dump(users, f, indent=2)
-
-
 #  LOCATION ROUTES
 @app.route("/api/ping", methods=["GET"])
 def ping():
@@ -134,6 +123,8 @@ def add_sport():
         "rating": float(record.rating),
         "ratingSystem": record.rating_system,
     }), 201
+
+
 @app.route("/api/find-game", methods=["POST"])
 def find_game():
     print("\n" + "─" * 50)
@@ -147,7 +138,9 @@ def find_game():
     print("BODY:", data)
     """
     Body: { sport, radius (miles), latitude, longitude }
-    Returns: { locations: [ { place_name, distance_m, hours, lat, lng, location_id, sports } ] }
+    Returns: { locations: [ { place_name, distance_m, driving_distance_miles,
+                               driving_time_minutes, hours, lat, lng,
+                               location_id, sports } ] }
     """
     data = request.get_json(silent=True)
    
@@ -239,7 +232,83 @@ def find_game():
             break
         time.sleep(2)
 
-    all_locations.sort(key=lambda x: x["distance_m"])
+    # ── Real driving distance via Valhalla ──────────────────────────────
+    # all_locations at this point has already been Haversine-filtered
+    # (the `if distance > radius: continue` above), so this is a small,
+    # nearby batch - safe to send to Valhalla's matrix API in one call
+    # rather than one request per location.
+    if all_locations:
+        destinations = [(loc["lat"], loc["lng"]) for loc in all_locations]
+        try:
+            matrix_results = get_matrix(
+                origin=(user_lat, user_lng),
+                destinations=destinations,
+                costing="auto",
+            )
+        except Exception as exc:
+            # Valhalla being down/unreachable shouldn't break the whole
+            # endpoint - fall back to Haversine-only distance for everyone.
+            # Printing the full exception (not just a generic message) is
+            # what actually tells you WHY it failed - e.g. connection
+            # refused (wrong VALHALLA_URL / container not running) vs a
+            # malformed request vs something else.
+            print(f"[find_game] Valhalla matrix call failed entirely, falling back to Haversine for all {len(all_locations)} location(s).")
+            print(f"[find_game] Underlying error: {exc!r}")
+            matrix_results = [None] * len(all_locations)
+
+        fallback_count = 0
+        for loc, route_info in zip(all_locations, matrix_results):
+            if route_info is not None:
+                loc["driving_distance_miles"] = round(route_info["distance_miles"], 2)
+                loc["driving_time_minutes"] = round(route_info["time_minutes"], 1)
+                loc["distance_source"] = "valhalla"
+                # Straight side-by-side comparison - if driving_distance_miles
+                # keeps landing suspiciously close to distance_m for every
+                # single location, that's a signal the FRONTEND is reading
+                # distance_m instead of driving_distance_miles, not that
+                # Valhalla is failing (the backend response itself proves
+                # Valhalla ran, via "source: valhalla" below).
+                print(f"[find_game] OK  \"{loc['place_name']}\" -> "
+                      f"haversine={loc['distance_m']} mi | "
+                      f"valhalla={loc['driving_distance_miles']} mi "
+                      f"({loc['driving_time_minutes']} min) | source=valhalla")
+            else:
+                loc["driving_distance_miles"] = None
+                loc["driving_time_minutes"] = None
+                loc["distance_source"] = "haversine"
+                fallback_count += 1
+                print(f"[find_game] FALLBACK \"{loc['place_name']}\" -> "
+                      f"haversine={loc['distance_m']} mi | valhalla=None | source=haversine")
+
+        if fallback_count:
+            # Per-location None (rather than the whole batch failing) means
+            # Valhalla responded fine but couldn't route to THAT specific
+            # point - usually because it's outside the OSM extract you
+            # built tiles for (e.g. a search result outside southern India
+            # if that's the extract currently loaded).
+            print(f"[find_game] {fallback_count}/{len(all_locations)} location(s) fell back to Haversine "
+                  f"(Valhalla returned no route for them - check they're inside your built tile extract).")
+        else:
+            print(f"[find_game] Valhalla matrix call succeeded for all {len(all_locations)} location(s). "
+                  f"Response includes driving_distance_miles + distance_source='valhalla' on each - "
+                  f"if the app is still showing haversine-looking numbers, check the frontend is "
+                  f"reading driving_distance_miles rather than distance_m.")
+
+        # Sort by real driving distance when we have it, falling back to
+        # straight-line distance for any location Valhalla couldn't route to
+        all_locations = [
+            loc for loc in all_locations
+            if loc["driving_distance_miles"] is None or loc["driving_distance_miles"] <= radius
+        ]
+        all_locations.sort(
+            key=lambda x: (
+                x["driving_distance_miles"] is None,
+                x["driving_distance_miles"] if x["driving_distance_miles"] is not None else x["distance_m"],
+            )
+        )
+    else:
+        all_locations.sort(key=lambda x: x["distance_m"])
+
     return jsonify({"locations": all_locations}), 200
 
 
@@ -291,55 +360,6 @@ def get_location_detail(location_id):
         "sports": location.sports,
 
     }),200
-
-"""
-@app.route("/api/location/<location_id>/leaderboard", methods=["GET"])
-def location_leaderboard(location_id):
-   
-    sport  = request.args.get("sport")
-    db     = {loc["location_id"]: loc for loc in get_all_locations()}
-    if location_id not in db:
-        return jsonify({"error": "Location not found"}), 404
-
-    record = db[location_id]
-    board  = record["leaderboard"]
-    if sport:
-        board = [e for e in board if e["sport"] == sport]
-    board  = sorted(board, key=lambda e: e["player_rate"], reverse=True)
-    return jsonify({"leaderboard": board}), 200
-"""
-
-#@app.route("/api/location/<location_id>/leaderboard", methods=["POST"])
-# def add_leaderboard(location_id):
-#     """
-#     Body: { sport, player_name, player_uid, player_rate }
-#     Adds or updates a leaderboard entry.
-#     """
-#     data = request.get_json(silent=True)
-#     if not data:
-#         return jsonify({"error": "No JSON body received"}), 400
-
-#     required = ["sport", "player_name", "player_uid", "player_rate"]
-#     missing  = [k for k in required if k not in data]
-#     if missing:
-#         return jsonify({"error": f"Missing fields: {missing}"}), 400
-
-#     db = {loc["location_id"]: loc for loc in get_all_locations()}
-#     if location_id not in db:
-#         return jsonify({"error": "Location not found"}), 404
-
-#     record = db[location_id]
-#     result = add_leaderboard_entry(
-#         name        = record.name,
-#         lat         = record.lat,
-#         lng         = record.lng,
-#         sport       = data["sport"],
-#         player_name = data["player_name"],
-#         player_uid  = data["player_uid"],
-#         player_rate = int(data["player_rate"]),
-#     )
-#     return jsonify({"success": True, "location": result}), 200
-
 
 
 #  USER ROUTES -pertains to all accses to the user table

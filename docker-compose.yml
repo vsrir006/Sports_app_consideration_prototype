@@ -1,0 +1,37 @@
+services:
+  valhalla:
+    image: ghcr.io/gis-ops/docker-valhalla/valhalla:latest
+    container_name: sports_app_valhalla
+    ports:
+      - "8002:8002"
+    volumes:
+      - ./maps:/custom_files
+    environment:
+      # Points Valhalla at the .osm.pbf file you download into ./maps
+      - tile_urls=
+      - use_tiles_ignore_pbf=False
+      # Builds routable tiles from the .osm.pbf on first container start.
+      # This can take a while for California (~15-30 min depending on
+      # your machine). Subsequent restarts reuse the built tiles unless
+      # you delete the volume.
+      - build_elevation=False
+      - build_admins=True
+      - build_time_zones=True
+      - force_rebuild=False
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:16
+    container_name: sports_app_postgres
+    ports:
+      - "5432:5432"
+    environment:
+      - POSTGRES_USER=sportsapp
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
+      - POSTGRES_DB=sportsapp
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    restart: unless-stopped
+
+volumes:
+  pgdata:

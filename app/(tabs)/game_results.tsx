@@ -14,10 +14,17 @@ import {
 type GameLocation = {
   place_name: string;
   distance_m: number;
+  driving_distance_miles?: number | null;
+  driving_time_minutes?: number | null;
+  distance_source?: 'valhalla' | 'haversine';
+  location_id?: number;
   hours?: string[];
   lat: number;
   lng: number;
 };
+
+const displayDistance = (loc: GameLocation): number =>
+  loc.driving_distance_miles ?? loc.distance_m;
 
 export default function GameResultsScreen() {
   const router = useRouter();
@@ -76,9 +83,14 @@ export default function GameResultsScreen() {
   };
 
   const handleSelect = useCallback((loc: GameLocation) => {
+    const miles = displayDistance(loc);
+    const distanceLabel = loc.driving_distance_miles != null
+      ? `${miles.toFixed(2)} miles away by road`
+      : `${miles.toFixed(2)} miles away (straight-line estimate)`;
+ 
     Alert.alert(
       loc.place_name,
-      `${loc.distance_m.toFixed(2)} miles away\n\n${
+      `${
         loc.hours ? loc.hours.join('\n') : 'Hours not available'
       }`,
       [
@@ -154,7 +166,8 @@ export default function GameResultsScreen() {
       ) : (
         <ScrollView contentContainerStyle={s.list}>
           {locations.map((loc, i) => {
-            const dc = distanceColor(loc.distance_m);
+            const miles = displayDistance(loc);
+            const dc = distanceColor(miles);
             return (
               <Pressable
                 key={`${loc.place_name}-${i}`}
@@ -174,7 +187,7 @@ export default function GameResultsScreen() {
 
                 <View style={s.distanceCol}>
                   <Text style={[s.distanceMi, { color: dc }]}>
-                    {loc.distance_m.toFixed(1)}
+                    {miles.toFixed(1)} 
                   </Text>
                   <Text style={s.distanceUnit}>mi</Text>
                 </View>
