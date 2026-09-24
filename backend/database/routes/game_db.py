@@ -87,6 +87,7 @@ def create_game(
     minimum_rating:         float | None = None,
     maximum_rating:         float | None = None,
     join_requires_approval: bool = False,
+    is_matchmade:           bool = False,
 ) -> dict:
     """
     Create a new game. Host is automatically added as the first player.
@@ -114,7 +115,7 @@ def create_game(
             minimum_rating         = Decimal(str(minimum_rating)) if minimum_rating else None,
             maximum_rating         = Decimal(str(maximum_rating)) if maximum_rating else None,
             join_requires_approval = join_requires_approval,
-            is_matchmade           = False,
+            is_matchmade           = is_matchmade,
             status                 = "open",
             player_uids            = [str(host_uid)],
             player_usernames       = [host_username],
@@ -300,10 +301,6 @@ def find_games_in_radius(
                 else:
                     entry["driving_distance_miles"] = None
                     entry["driving_time_minutes"] = None
-            results = [
-                e for e in results
-                if e["driving_distance_miles"] is None or e["driving_distance_miles"] <= radius_miles
-            ]
             results.sort(
                 key=lambda e: (
                     e["driving_distance_miles"] is None,

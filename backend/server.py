@@ -42,6 +42,16 @@ from database.routes.user_db import (
     get_user_by_username,
 )
 
+from services.venue_search import (
+    search_and_upsert_venues,
+)
+
+from matchmaking.engine import (
+    request_match,
+    get_match_status,
+    cancel_match_request,
+)
+
 # ─── Setup ────────────────────────────────────────────────────────────────────
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 load_dotenv(os.path.join(BASE_DIR, '.env'))          # backend/.env
@@ -125,25 +135,32 @@ def add_sport():
     }), 201
 
 
+# ─────────────────────────────────────────────────────────────────────────────
+# PATCH: replace the entire find_game() function in server.py with this.
+# Also add near your other imports (alongside the location_db import block):
+#
+#     from services.venue_search import search_and_upsert_venues
+#
+# You can then remove the now-unused haversine_miles / get_place_hours
+# helper functions from server.py if nothing else calls them, and the
+# `import time` / `requests` imports if find_game() was their only user.
+# ─────────────────────────────────────────────────────────────────────────────
+
 @app.route("/api/find-game", methods=["POST"])
 def find_game():
-    print("\n" + "─" * 50)
-    print(f"[{datetime.now(LOCAL_TZ).strftime('%H:%M:%S')}] {request.method} {request.path}")
-    print("REQUEST RECEIVED")
-    print(request.headers)
-    print(request.get_data(as_text=True))
-    
-    print("===================")
-    data = request.get_json(silent=True)
-    print("BODY:", data)
     """
     Body: { sport, radius (miles), latitude, longitude }
     Returns: { locations: [ { place_name, distance_m, driving_distance_miles,
-                               driving_time_minutes, hours, lat, lng,
-                               location_id, sports } ] }
+                               driving_time_minutes, distance_source, hours,
+                               lat, lng, location_id, sports } ] }
+
+    Thin wrapper — the Google Places / Haversine / Valhalla pipeline now
+    lives in services.venue_search.search_and_upsert_venues(), which is
+    the same function the matchmaking engine calls to build candidate
+    location lists. One implementation, two callers — the debug logging
+    you added lives there now too.
     """
     data = request.get_json(silent=True)
-   
     if not data:
         return jsonify({"error": "No JSON body received"}), 400
 
@@ -162,155 +179,12 @@ def find_game():
     except (TypeError, ValueError):
         return jsonify({"error": "radius, latitude, and longitude must be numbers"}), 400
 
-    radius_metres   = radius * 1609.34
-    url             = "https://maps.googleapis.com/maps/api/place/nearbysearch/json"
-    all_locations   = []
-    next_page_token = None
+    try:
+        locations = search_and_upsert_venues(sport, user_lat, user_lng, radius)
+    except RuntimeError as e:
+        return jsonify({"error": str(e)}), 502
 
-    for page in range(1):
-        params = (
-            {"pagetoken": next_page_token, "key": API_KEY}
-            if next_page_token else
-            {"location": f"{user_lat},{user_lng}", "radius": radius_metres,
-             "keyword": sport, "key": API_KEY}
-        )
-
-        try:
-            print("Calling Google Places...")
-            response = requests.get(url, params=params, timeout=10)
-            print("Google responded!")
-            response.raise_for_status()
-            places_data = response.json()
-            print(places_data)
-        except requests.RequestException as e:
-            return jsonify({"error": f"Google Maps request failed: {str(e)}"}), 502
-
-        print(f"[page {page+1}] status={places_data.get('status')} | "
-              f"results={len(places_data.get('results', []))} | "
-              f"next_page={'YES' if places_data.get('next_page_token') else 'NONE'}")
-
-        if places_data.get("status") not in ("OK", "ZERO_RESULTS"):
-            return jsonify({
-                "error":   f"Google Maps error: {places_data.get('status')}",
-                "details": places_data.get("error_message", ""),
-            }), 502
-
-        for place in places_data.get("results", []):
-            place_lat = place["geometry"]["location"]["lat"]
-            place_lng = place["geometry"]["location"]["lng"]
-
-            distance = haversine_miles(user_lat, user_lng, place_lat, place_lng)
-
-    # Skip anything outside the requested radius
-            if distance > radius:
-                continue
-
-            record = upsert_location(
-                place_name=place["name"],
-                latitude=place_lat,
-                longitude=place_lng,
-                
-                address=place.get("vicinity", ""),
-                google_place_id=place["place_id"],
-                sport = sport,
-            )
-
-            hours = get_place_hours(place["place_id"])
-
-
-            all_locations.append({
-                "place_name": place["name"],
-                "distance_m": round(distance, 2),
-                "hours": hours,
-                "lat": place_lat,
-                "lng": place_lng,
-                "location_id": record.location_id,
-                "sports": record.sports,
-            })
-        next_page_token = places_data.get("next_page_token")
-        if not next_page_token:
-            break
-        time.sleep(2)
-
-    # ── Real driving distance via Valhalla ──────────────────────────────
-    # all_locations at this point has already been Haversine-filtered
-    # (the `if distance > radius: continue` above), so this is a small,
-    # nearby batch - safe to send to Valhalla's matrix API in one call
-    # rather than one request per location.
-    if all_locations:
-        destinations = [(loc["lat"], loc["lng"]) for loc in all_locations]
-        try:
-            matrix_results = get_matrix(
-                origin=(user_lat, user_lng),
-                destinations=destinations,
-                costing="auto",
-            )
-        except Exception as exc:
-            # Valhalla being down/unreachable shouldn't break the whole
-            # endpoint - fall back to Haversine-only distance for everyone.
-            # Printing the full exception (not just a generic message) is
-            # what actually tells you WHY it failed - e.g. connection
-            # refused (wrong VALHALLA_URL / container not running) vs a
-            # malformed request vs something else.
-            print(f"[find_game] Valhalla matrix call failed entirely, falling back to Haversine for all {len(all_locations)} location(s).")
-            print(f"[find_game] Underlying error: {exc!r}")
-            matrix_results = [None] * len(all_locations)
-
-        fallback_count = 0
-        for loc, route_info in zip(all_locations, matrix_results):
-            if route_info is not None:
-                loc["driving_distance_miles"] = round(route_info["distance_miles"], 2)
-                loc["driving_time_minutes"] = round(route_info["time_minutes"], 1)
-                loc["distance_source"] = "valhalla"
-                # Straight side-by-side comparison - if driving_distance_miles
-                # keeps landing suspiciously close to distance_m for every
-                # single location, that's a signal the FRONTEND is reading
-                # distance_m instead of driving_distance_miles, not that
-                # Valhalla is failing (the backend response itself proves
-                # Valhalla ran, via "source: valhalla" below).
-                print(f"[find_game] OK  \"{loc['place_name']}\" -> "
-                      f"haversine={loc['distance_m']} mi | "
-                      f"valhalla={loc['driving_distance_miles']} mi "
-                      f"({loc['driving_time_minutes']} min) | source=valhalla")
-            else:
-                loc["driving_distance_miles"] = None
-                loc["driving_time_minutes"] = None
-                loc["distance_source"] = "haversine"
-                fallback_count += 1
-                print(f"[find_game] FALLBACK \"{loc['place_name']}\" -> "
-                      f"haversine={loc['distance_m']} mi | valhalla=None | source=haversine")
-
-        if fallback_count:
-            # Per-location None (rather than the whole batch failing) means
-            # Valhalla responded fine but couldn't route to THAT specific
-            # point - usually because it's outside the OSM extract you
-            # built tiles for (e.g. a search result outside southern India
-            # if that's the extract currently loaded).
-            print(f"[find_game] {fallback_count}/{len(all_locations)} location(s) fell back to Haversine "
-                  f"(Valhalla returned no route for them - check they're inside your built tile extract).")
-        else:
-            print(f"[find_game] Valhalla matrix call succeeded for all {len(all_locations)} location(s). "
-                  f"Response includes driving_distance_miles + distance_source='valhalla' on each - "
-                  f"if the app is still showing haversine-looking numbers, check the frontend is "
-                  f"reading driving_distance_miles rather than distance_m.")
-
-        # Sort by real driving distance when we have it, falling back to
-        # straight-line distance for any location Valhalla couldn't route to
-        all_locations = [
-            loc for loc in all_locations
-            if loc["driving_distance_miles"] is None or loc["driving_distance_miles"] <= radius
-        ]
-        all_locations.sort(
-            key=lambda x: (
-                x["driving_distance_miles"] is None,
-                x["driving_distance_miles"] if x["driving_distance_miles"] is not None else x["distance_m"],
-            )
-        )
-    else:
-        all_locations.sort(key=lambda x: x["distance_m"])
-
-    return jsonify({"locations": all_locations}), 200
-
+    return jsonify({"locations": locations}), 200
 
 @app.route("/api/select-venue", methods=["POST"])
 def select_venue():
@@ -542,5 +416,86 @@ def api_user_games(uid):
     joined = [g for g in get_user_joined_games(uid) if g["host_uid"] != uid]
     return jsonify({"hosted": hosted, "joined": joined}), 200
 #execute command
+#  MATCHMAKING ROUTES
+#  Priority order (enforced inside matchmaking.engine.request_match):
+#    1. compatible manual game  2. compatible generated game
+#    3. compatible pool         4. new pool
+# ─────────────────────────────────────────────────────────────────────────────
+
+@app.route("/api/matchmake", methods=["POST"])
+def api_matchmake():
+    """
+    Body: {
+        uid, username, sport,
+        latitude, longitude, max_travel_miles,
+        window_start, window_end,          # ISO 8601
+        min_notice_minutes,
+        is_rated, rating_restricted, minimum_rating, maximum_rating
+    }
+
+    Returns immediately — either a direct MATCHED result (an existing
+    game had room) or a SEARCHING/PROVISIONAL state with a request_id
+    to poll via GET /api/matchmake/<request_id>.
+    """
+    print("[api_matchmake] HTTP request received")
+    data = request.get_json(silent=True)
+    if not data:
+        return jsonify({"error": "No JSON body received"}), 400
+
+    required = ["uid", "username", "sport", "latitude", "longitude",
+                "max_travel_miles", "window_start", "window_end",
+                "min_notice_minutes", "is_rated"]
+    missing = [k for k in required if data.get(k) is None]
+    if missing:
+        return jsonify({"error": f"Missing fields: {missing}"}), 400
+
+    try:
+        window_start = datetime.fromisoformat(data["window_start"].replace("Z", "+00:00"))
+        window_end   = datetime.fromisoformat(data["window_end"].replace("Z", "+00:00"))
+    except ValueError:
+        return jsonify({"error": "window_start/window_end must be ISO 8601"}), 400
+
+    try:
+        result = request_match(
+            uid                 = data["uid"],
+            username             = data["username"],
+            sport                = data["sport"],
+            departure_lat        = float(data["latitude"]),
+            departure_lng        = float(data["longitude"]),
+            max_travel_miles     = float(data["max_travel_miles"]),
+            window_start         = window_start,
+            window_end            = window_end,
+            min_notice_minutes    = int(data["min_notice_minutes"]),
+            is_rated              = bool(data["is_rated"]),
+            rating_restricted     = bool(data.get("rating_restricted", False)),
+            minimum_rating        = float(data["minimum_rating"]) if data.get("minimum_rating") else None,
+            maximum_rating        = float(data["maximum_rating"]) if data.get("maximum_rating") else None,
+        )
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+    if "error" in result:
+        return jsonify(result), 400
+
+    status_code = 201 if result.get("status") == "MATCHED" else 202
+    return jsonify(result), status_code
+
+
+@app.route("/api/matchmake/<int:request_id>", methods=["GET"])
+def api_matchmake_status(request_id):
+    result = get_match_status(request_id)
+    if "error" in result:
+        return jsonify(result), 404
+    return jsonify(result), 200
+
+
+@app.route("/api/matchmake/<int:request_id>", methods=["DELETE"])
+def api_matchmake_cancel(request_id):
+    result = cancel_match_request(request_id)
+    if "error" in result:
+        return jsonify(result), 400
+    return jsonify(result), 200
+
+
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=5000, debug=True)

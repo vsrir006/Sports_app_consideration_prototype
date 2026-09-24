@@ -125,6 +125,24 @@ def get_location(google_place_id: str) -> Location | None:
     finally:
         session.close()
 
+def get_location_by_id(location_id: int) -> Location | None:
+    """
+    Additive lookup by primary key. get_location() above is keyed by
+    google_place_id (pre-existing behavior, left untouched) — this is a
+    separate function so the matchmaking engine can fetch a Location by
+    its numeric location_id (which is what's stored on candidate lists,
+    Games.location_id, etc.) without disturbing anything already calling
+    get_location().
+    """
+    session: Session = SessionLocal()
+    try:
+        return (
+            session.query(Location)
+            .filter_by(location_id=location_id)
+            .first()
+        )
+    finally:
+        session.close()
 
 def get_all_locations() -> list[Location]:
     """

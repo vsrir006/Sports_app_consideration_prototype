@@ -19,7 +19,7 @@ const TILES: Tile[] = [
   { label: 'Manage Teams',  route: '/create_team', accent: '#1A73E8'  },
   { label: 'Add Sport',     route: '/add_sport',   accent: '#1A73E8'  },
   { label: 'join game',     route: '/join_game',   accent: '#1A73E8'  },
-  { label: 'active_games',  route: '/active_games',accent: '#1A73E8'  },
+  { label: 'Let us find you games',  route: '/Request_match',accent: '#1A73E8'  },
 ];
 
 export default function HomeScreen() {

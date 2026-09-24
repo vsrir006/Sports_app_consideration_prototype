@@ -28,7 +28,7 @@ export default function TabLayout() {
       <Tabs.Screen name="game_results" options={{ title: 'Results',    href: null, tabBarIcon: ({ color }) => <IconSymbol size={28} name="list.bullet"      color={color} /> }} />
       <Tabs.Screen name="create_game"      options={{ title: 'Create Game',      href: null }} />
       <Tabs.Screen name="join_game"        options={{ title: 'Join Game',        href: null }} />
-      <Tabs.Screen name="find_game_results"options={{ title: 'Available Games',  href: null }} />
+      <Tabs.Screen name="Request_match"options={{ title: 'Let us find you games',  href: null }} />
     </Tabs>
   );
 }
