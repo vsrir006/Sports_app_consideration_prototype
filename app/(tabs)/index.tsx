@@ -2,6 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
 import {
+  Alert,
   FlatList,
   Modal,
   Platform,
@@ -313,8 +314,8 @@ export default function GamesScreen() {
           })}
 
           <Pressable
-            onPress={() => setOpenSpotsOnly((v) => !v)}
-            style={[styles.subChip, openSpotsOnly && styles.openOnlyActive]}
+            style={({ pressed }) => [styles.authBtn, pressed && styles.pressed]}
+            onPress={() => Alert.alert('Login', 'Login is not available yet. Please sign up to continue.')}
           >
             <Ionicons
               name={openSpotsOnly ? 'checkmark-circle' : 'ellipse-outline'}

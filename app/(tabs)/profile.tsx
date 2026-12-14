@@ -1,12 +1,18 @@
+import { API_BASE } from '@/constants/api';
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Href, useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Alert, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import {
+  Alert,
+  Image,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-
-import { API_BASE } from '@/constants/api';
-
 type Sport = { sport: string; skillLevel?: string; ratingSystem?: string; officialRating?: string };
 type Profile = {
   uid: string;
@@ -49,10 +55,10 @@ export default function ProfileScreen() {
             formData.append('name', p.name);
             formData.append('phone', p.phone);
             formData.append('username', p.username);
-            formData.append('gender', p.gender);
-            formData.append('age', String(p.age));
+            formData.append('gender',   p.gender);
+            formData.append('age',      String(p.age));
             await fetch(`${API_BASE}/api/signup`, {
-              method: 'POST',
+              method:  'POST',
               headers: { 'Content-Type': 'multipart/form-data' },
               body: formData,
             });
