@@ -4,14 +4,14 @@ import {
   ActivityIndicator,
   Alert,
   Pressable,
-  SafeAreaView,
   ScrollView,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { API_BASE } from '@/constants/api';
 
-const BACKEND_URL = 'http://homeIP:5000';
 const POLL_INTERVAL_MS = 4000;
 
 type MatchStatus =
@@ -28,11 +28,12 @@ export default function MatchStatusScreen() {
   const { request_id, initial } = useLocalSearchParams<{ request_id?: string; initial?: string }>();
 
   const [state, setState] = useState<MatchStatus | null>(null);
-  const [now, setNow] = useState(Date.now());
+  const [now, setNow] = useState(() => Date.now());
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const tickRef      = useRef<ReturnType<typeof setInterval> | null>(null);
 
-  const isTerminal = state?.status === 'MATCHED' || state?.status === 'EXPIRED' || state?.status === 'CANCELLED';
+  const status = state && 'status' in state ? state.status : undefined;
+  const isTerminal = status === 'MATCHED' || status === 'EXPIRED' || status === 'CANCELLED';
 
   // ── Reset local state whenever the route params change ─────────────────
   // Without this, navigating to /match_status a SECOND time (e.g. after
@@ -54,7 +55,7 @@ export default function MatchStatusScreen() {
 
     const poll = async () => {
       try {
-        const res  = await fetch(`${BACKEND_URL}/api/matchmake/${request_id}`);
+        const res  = await fetch(`${API_BASE}/api/matchmake/${request_id}`);
         const data = await res.json();
         setState(data);
       } catch {
@@ -88,7 +89,7 @@ export default function MatchStatusScreen() {
         text: 'Cancel', style: 'destructive',
         onPress: async () => {
           try {
-            const res  = await fetch(`${BACKEND_URL}/api/matchmake/${request_id}`, { method: 'DELETE' });
+            const res  = await fetch(`${API_BASE}/api/matchmake/${request_id}`, { method: 'DELETE' });
             const data = await res.json().catch(() => ({}));
             if (!res.ok) {
               // Don't navigate away on a failed cancel — the pool is
@@ -137,7 +138,7 @@ export default function MatchStatusScreen() {
         <ScrollView contentContainerStyle={s.scroll}>
           <View style={s.matchedHero}>
             <Text style={s.matchedIcon}>🎉</Text>
-            <Text style={s.matchedTitle}>You're In!</Text>
+            <Text style={s.matchedTitle}>You’re In!</Text>
             <Text style={s.matchedSub}>
               {state.via === 'existing_manual_game'
                 ? 'We found you an open game.'
@@ -257,7 +258,7 @@ export default function MatchStatusScreen() {
           <View style={[s.card, s.countdownCard]}>
             <Text style={s.cardLabel}>VENUE LOCKS IN</Text>
             <Text style={s.countdownText}>{countdown}</Text>
-            <Text style={s.progressHint}>We're still improving your match until then.</Text>
+            <Text style={s.progressHint}>We’re still improving your match until then.</Text>
           </View>
         )}
 

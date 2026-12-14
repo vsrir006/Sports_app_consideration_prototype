@@ -9,7 +9,6 @@ import {
   KeyboardAvoidingView,
   Platform,
   Pressable,
-  SafeAreaView,
   ScrollView,
   StyleSheet,
   Switch,
@@ -17,8 +16,9 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { API_BASE } from '@/constants/api';
 
-const BACKEND_URL = 'http://IP:5000';
 
 const SPORTS = [
   'Basketball', 'Soccer', 'Baseball', 'Volleyball', 'Tennis',
@@ -133,7 +133,7 @@ export default function RequestMatchScreen() {
         maximum_rating:      ratingRestricted ? parseFloat(maxRating) : null,
       };
 
-      const res  = await fetch(`${BACKEND_URL}/api/matchmake`, {
+      const res  = await fetch(`${API_BASE}/api/matchmake`, {
         method:  'POST',
         headers: { 'Content-Type': 'application/json' },
         body:    JSON.stringify(body),
@@ -184,7 +184,7 @@ export default function RequestMatchScreen() {
             <Text style={s.title}>Find Me{'\n'}A Game</Text>
             <View style={s.accent} />
             <Text style={s.subhead}>
-              Tell us your preferences — we'll match you with a compatible game
+              Tell us your preferences — we’ll match you with a compatible game
               or start filling one for you.
             </Text>
           </View>
@@ -283,7 +283,7 @@ export default function RequestMatchScreen() {
           <View style={s.field}>
             <Text style={s.fieldLabel}>IS THERE A TIME YOU WANT TO KNOW WHERE YOUR GAME WILL BE?</Text>
             <Text style={s.fieldHint}>
-              We'll keep searching for the best possible match until this deadline — then lock in a venue and tell everyone.
+              We’ll keep searching for the best possible match until this deadline — then lock in a venue and tell everyone.
             </Text>
             <View style={s.chipRow}>
               {NOTICE_OPTIONS.map(opt => (
@@ -297,7 +297,7 @@ export default function RequestMatchScreen() {
               ))}
             </View>
             <Text style={s.deadlinePreview}>
-              You'll be notified by {new Date(windowStart.getTime() - noticeMinutes * 60000)
+              You’ll be notified by {new Date(windowStart.getTime() - noticeMinutes * 60000)
                 .toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}
             </Text>
           </View>

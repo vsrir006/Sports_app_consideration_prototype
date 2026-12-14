@@ -4,11 +4,11 @@ import { useCallback, useState } from 'react';
 import {
   Image,
   Pressable,
-  SafeAreaView,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 type Tile = { label: string; route: string; accent: string };
 
@@ -18,7 +18,7 @@ const TILES: Tile[] = [
   { label: 'Manage Teams',  route: '/create_team', accent: '#1A73E8'  },
   { label: 'Add Sport',     route: '/add_sport',   accent: '#1A73E8'  },
   { label: 'join game',     route: '/join_game',   accent: '#1A73E8'  },
-  { label: 'Let us find you games',  route: '/Request_match',accent: '#1A73E8'  },
+  { label: 'Let us find you games',  route: '/request_match',accent: '#1A73E8'  },
 ];
 
 export default function HomeScreen() {

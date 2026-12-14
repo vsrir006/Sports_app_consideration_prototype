@@ -8,15 +8,15 @@ import {
   KeyboardAvoidingView,
   Platform,
   Pressable,
-  SafeAreaView,
   ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { API_BASE } from '@/constants/api';
 
-const BACKEND_URL = 'http://IP:5000/api/find-game';
 
 const SPORTS = [
   'Basketball', 'Soccer', 'Baseball', 'Volleyball',
@@ -97,7 +97,7 @@ export default function FindGameScreen() {
 
     setSearching(true);
     try {
-      const res = await fetch(BACKEND_URL, {
+      const res = await fetch(`${API_BASE}/api/find-game`, {
         method:  'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

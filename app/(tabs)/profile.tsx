@@ -5,13 +5,13 @@ import {
   Alert,
   Image,
   Pressable,
-  SafeAreaView,
   ScrollView,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
-const BACKEND_URL = 'http://IP:5000/api/signup';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { API_BASE } from '@/constants/api';
 type Sport = { sport: string; skillLevel?: string; ratingSystem?: string; officialRating?: string };
 type Profile = {
   uid:       string;
@@ -40,7 +40,7 @@ useFocusEffect(
 
         // Background sync to backend
         try {
-          const res = await fetch(`${BACKEND_URL}/api/user/${p.uid}`);
+          const res = await fetch(`${API_BASE}/api/user/${p.uid}`);
           if (res.status === 404) {
             // User doesn't exist on server yet — push it
             const formData = new FormData();
@@ -50,7 +50,7 @@ useFocusEffect(
             formData.append('username', p.username);
             formData.append('gender',   p.gender);
             formData.append('age',      String(p.age));
-            await fetch(`${BACKEND_URL}/api/signup`, {
+            await fetch(`${API_BASE}/api/signup`, {
               method:  'POST',
               headers: { 'Content-Type': 'multipart/form-data' },
               body:    formData,
