@@ -24,7 +24,7 @@ export default function TabLayout() {
         options={{
           title: 'Welcome',
           tabBarIcon: ({ color }) => (
-            <IconSymbol size={28} name="house.fill" color={color} />
+            <IconSymbol size={28} name="house.fill" color={color as string} />
           ),
         }}
       />
@@ -35,7 +35,7 @@ export default function TabLayout() {
         options={{
           title: 'Login',
           tabBarIcon: ({ color }) => (
-            <IconSymbol size={28} name="lock.fill" color={color} />
+            <IconSymbol size={28} name="lock.fill" color={color as string} />
           ),
         }}
       />
@@ -46,7 +46,7 @@ export default function TabLayout() {
         options={{
           title: 'Sign Up',
           tabBarIcon: ({ color }) => (
-            <IconSymbol size={28} name="person.badge.plus" color={color} />
+            <IconSymbol size={28} name="person.badge.plus" color={color as string} />
           ),
         }}
       />
@@ -58,7 +58,7 @@ export default function TabLayout() {
           title: 'Home',
           tabBarStyle: { display: 'flex' },
           tabBarIcon: ({ color }) => (
-            <IconSymbol size={28} name="house.fill" color={color} />
+            <IconSymbol size={28} name="house.fill" color={color as string} />
           ),
         }}
       />
@@ -70,7 +70,7 @@ export default function TabLayout() {
           title: 'Find Game',
           href: null, // hides from tab bar, navigated to programmatically
           tabBarIcon: ({ color }) => (
-            <IconSymbol size={28} name="magnifyingglass" color={color} />
+            <IconSymbol size={28} name="magnifyingglass" color={color as string} />
           ),
         }}
       />
@@ -82,7 +82,7 @@ export default function TabLayout() {
           title: 'Add Sport',
           href: null,
           tabBarIcon: ({ color }) => (
-            <IconSymbol size={28} name="plus.circle.fill" color={color} />
+            <IconSymbol size={28} name="plus.circle.fill" color={color as string} />
           ),
         }}
       />
@@ -94,7 +94,7 @@ export default function TabLayout() {
           title: 'Results',
           href: null,
           tabBarIcon: ({ color }) => (
-            <IconSymbol size={28} name="list.bullet" color={color} />
+            <IconSymbol size={28} name="list.bullet" color={color as string} />
           ),
         }}
       />
