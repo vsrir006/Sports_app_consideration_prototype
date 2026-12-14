@@ -7,16 +7,16 @@ import {
   KeyboardAvoidingView,
   Platform,
   Pressable,
-  SafeAreaView,
   ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { API_BASE } from '@/constants/api';
 
 // ─── replace with your actual backend URL ──────────
-const BACKEND_URL = 'http://IP:5000/api/add_sport';
 
 
 // Sports that use their own official rating systems
@@ -117,7 +117,7 @@ export default function AddSportScreen() {
       const uid = user.uid;
 
 
-      await fetch(`${BACKEND_URL}`, {
+      await fetch(`${API_BASE}/api/add_sport`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",

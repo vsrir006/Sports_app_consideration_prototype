@@ -8,7 +8,6 @@ import {
   KeyboardAvoidingView,
   Platform,
   Pressable,
-  SafeAreaView,
   ScrollView,
   StyleSheet,
   Switch,
@@ -16,7 +15,8 @@ import {
   TextInput,
   View,
 } from 'react-native';
-const BACKEND_URL = 'http://IP:5000';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { API_BASE } from '@/constants/api';
 
 const SPORTS = [
   'Basketball','Soccer','Baseball','Volleyball','Tennis',
@@ -141,7 +141,7 @@ export default function CreateGameScreen() {
         is_matchmade:           false,
       };
 
-      const res = await fetch(`${BACKEND_URL}/api/games`, {
+      const res = await fetch(`${API_BASE}/api/games`, {
         method:  'POST',
         headers: { 'Content-Type': 'application/json' },
         body:    JSON.stringify(body),

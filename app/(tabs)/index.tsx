@@ -1,12 +1,13 @@
 import { useRouter } from 'expo-router';
 import React from 'react';
 import {
+  Alert,
   Pressable,
-  SafeAreaView,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 export default function WelcomeScreen() {
   const router = useRouter();
@@ -27,7 +28,7 @@ export default function WelcomeScreen() {
 
           <Pressable
             style={({ pressed }) => [styles.authBtn, pressed && styles.pressed]}
-            onPress={() => router.push('/login')}
+            onPress={() => Alert.alert('Login', 'Login is not available yet. Please sign up to continue.')}
           >
             <Text style={styles.authBtnText}>Login</Text>
           </Pressable>
