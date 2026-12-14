@@ -75,7 +75,7 @@ export default function GameResultsScreen() {
 
   // ── Clear cache and go back to search ────────────────────────────────────
   const handleBackHome = () => {
-    router.replace('/home');
+    router.replace('/');
   };
   const handleNewSearch = async () => {
     await AsyncStorage.removeItem('last_game_search');

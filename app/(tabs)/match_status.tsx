@@ -82,7 +82,7 @@ export default function MatchStatusScreen() {
   }, [isTerminal]);
 
   const handleCancel = () => {
-    if (!request_id) { router.replace('/home'); return; }
+    if (!request_id) { router.replace('/'); return; }
     Alert.alert('Cancel search?', 'You\'ll stop waiting for a match.', [
       { text: 'Keep searching', style: 'cancel' },
       {
@@ -99,7 +99,7 @@ export default function MatchStatusScreen() {
               return;
             }
             setState({ status: 'CANCELLED' });
-            router.replace('/home');
+            router.replace('/');
           } catch {
             Alert.alert('Network error', 'Could not reach the server to cancel. Please try again.');
           }
@@ -162,7 +162,7 @@ export default function MatchStatusScreen() {
             )}
           </View>
 
-          <Pressable style={s.primaryBtn} onPress={() => router.replace('/home')}>
+          <Pressable style={s.primaryBtn} onPress={() => router.replace('/')}>
             <Text style={s.primaryBtnText}>Done</Text>
           </Pressable>
         </ScrollView>
@@ -195,7 +195,7 @@ export default function MatchStatusScreen() {
         <View style={s.centerFill}>
           <Text style={s.emptyIcon}>✕</Text>
           <Text style={s.emptyTitle}>Search Cancelled</Text>
-          <Pressable style={s.primaryBtn} onPress={() => router.replace('/home')}>
+          <Pressable style={s.primaryBtn} onPress={() => router.replace('/')}>
             <Text style={s.primaryBtnText}>Back to Home</Text>
           </Pressable>
         </View>

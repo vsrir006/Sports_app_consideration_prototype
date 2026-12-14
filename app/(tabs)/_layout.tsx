@@ -1,10 +1,22 @@
+import { Ionicons } from '@expo/vector-icons';
 import { Tabs } from 'expo-router';
 import React from 'react';
+import type { ColorValue } from 'react-native';
 
 import { HapticTab } from '@/components/haptic-tab';
-import { IconSymbol } from '@/components/ui/icon-symbol';
 import { Colors } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
+
+type IconName = keyof typeof Ionicons.glyphMap;
+
+const tabIcon = (name: IconName) =>
+  function TabIcon({ color, size }: { color: ColorValue; size: number }) {
+    return <Ionicons name={name} size={size} color={color as string} />;
+  };
+
+// Screens from the backend-connected flows. They draw their own headers and
+// are reached from buttons in the main tabs, so they stay out of the tab bar.
+const HIDDEN = { href: null, headerShown: false, tabBarStyle: { display: 'none' as const } };
 
 export default function TabLayout() {
   const colorScheme = useColorScheme();
@@ -13,23 +25,24 @@ export default function TabLayout() {
     <Tabs
       screenOptions={{
         tabBarActiveTintColor: Colors[colorScheme ?? 'light'].tint,
-        headerShown: false,
         tabBarButton: HapticTab,
-        tabBarStyle: { display: 'none' },
       }}>
+      {/* Main tabs (new front-end) */}
+      <Tabs.Screen name="index"     options={{ title: 'Games',   tabBarIcon: tabIcon('basketball-outline') }} />
+      <Tabs.Screen name="create"    options={{ title: 'Host',    tabBarIcon: tabIcon('add-circle-outline') }} />
+      <Tabs.Screen name="locations" options={{ title: 'Venues',  tabBarIcon: tabIcon('location-outline') }} />
+      <Tabs.Screen name="profile"   options={{ title: 'Profile', tabBarIcon: tabIcon('person-outline') }} />
 
-      <Tabs.Screen name="index"    options={{ title: 'Welcome',     tabBarIcon: ({ color }) => <IconSymbol size={28} name="house.fill"         color={color as string} /> }} />
-      <Tabs.Screen name="signup"   options={{ title: 'Sign Up',     href: null, tabBarIcon: ({ color }) => <IconSymbol size={28} name="person.badge.plus"   color={color as string} /> }} />
-      <Tabs.Screen name="home"     options={{ title: 'Home',        href: null, tabBarIcon: ({ color }) => <IconSymbol size={28} name="house.fill"          color={color as string} /> }} />
-      <Tabs.Screen name="profile"  options={{ title: 'Profile',     href: null, tabBarIcon: ({ color }) => <IconSymbol size={28} name="person.fill"         color={color as string} /> }} />
-      <Tabs.Screen name="find_games"   options={{ title: 'Find Game',  href: null, tabBarIcon: ({ color }) => <IconSymbol size={28} name="magnifyingglass"  color={color as string} /> }} />
-      <Tabs.Screen name="add_sport"    options={{ title: 'Add Sport',  href: null, tabBarIcon: ({ color }) => <IconSymbol size={28} name="plus.circle.fill" color={color as string} /> }} />
-      <Tabs.Screen name="game_results" options={{ title: 'Results',    href: null, tabBarIcon: ({ color }) => <IconSymbol size={28} name="list.bullet"      color={color as string} /> }} />
-      <Tabs.Screen name="create_game"      options={{ title: 'Create Game',      href: null }} />
-      <Tabs.Screen name="join_game"        options={{ title: 'Join Game',        href: null }} />
-      <Tabs.Screen name="request_match"     options={{ title: 'Let us find you games', href: null }} />
-      <Tabs.Screen name="match_status"      options={{ title: 'Match Status',      href: null }} />
-      <Tabs.Screen name="find_game_results" options={{ title: 'Games Near You',    href: null }} />
+      {/* Backend flows */}
+      <Tabs.Screen name="signup"            options={{ ...HIDDEN, title: 'Sign Up' }} />
+      <Tabs.Screen name="add_sport"         options={{ ...HIDDEN, title: 'Add Sport' }} />
+      <Tabs.Screen name="find_games"        options={{ ...HIDDEN, title: 'Find Venues' }} />
+      <Tabs.Screen name="game_results"      options={{ ...HIDDEN, title: 'Venues' }} />
+      <Tabs.Screen name="create_game"       options={{ ...HIDDEN, title: 'Create Game' }} />
+      <Tabs.Screen name="join_game"         options={{ ...HIDDEN, title: 'Join Game' }} />
+      <Tabs.Screen name="find_game_results" options={{ ...HIDDEN, title: 'Games Near You' }} />
+      <Tabs.Screen name="request_match"     options={{ ...HIDDEN, title: 'Find Me a Game' }} />
+      <Tabs.Screen name="match_status"      options={{ ...HIDDEN, title: 'Match Status' }} />
     </Tabs>
   );
 }

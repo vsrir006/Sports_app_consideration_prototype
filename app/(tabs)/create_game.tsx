@@ -154,7 +154,7 @@ export default function CreateGameScreen() {
 
       await AsyncStorage.removeItem('selected_venue');
       Alert.alert('Game created! 🎉', gameName.trim(), [
-        { text: 'OK', onPress: () => router.replace('/home') }
+        { text: 'OK', onPress: () => router.replace('/') }
       ]);
     } catch (err: any) {
       Alert.alert('Failed', err.message ?? 'Unknown error');

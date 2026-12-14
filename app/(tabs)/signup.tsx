@@ -127,11 +127,11 @@ const handleSignup = async () => {
       console.warn('Backend signup warning:', err);
     }
 
-    router.replace('/home');
+    router.replace('/');
   } catch (err: any) {
     // Server unreachable — still proceed since we saved locally
     console.warn('Backend unreachable, continuing offline:', err.message);
-    router.replace('/home');
+    router.replace('/');
   } finally {
     setSubmitting(false);
   }

@@ -211,7 +211,7 @@ export default function FindGameScreen() {
             }
           </Pressable>
 
-          <Pressable onPress={() => router.replace('/home')} style={s.back}>
+          <Pressable onPress={() => router.replace('/')} style={s.back}>
             <Text style={s.backText}>← Back</Text>
           </Pressable>
 
