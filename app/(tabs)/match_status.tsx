@@ -1,5 +1,6 @@
+import { API_BASE } from '@/constants/api';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import React, { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -10,7 +11,9 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { API_BASE } from '@/constants/api';
+
+
+const BACKEND_URL = 'http://IP:5000';
 
 const POLL_INTERVAL_MS = 4000;
 
