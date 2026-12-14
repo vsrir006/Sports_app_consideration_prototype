@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Location from 'expo-location';
 import { useFocusEffect, useRouter } from 'expo-router';
-import React, { useCallback, useState } from 'react';
+import { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -16,7 +16,7 @@ import {
   View,
 } from 'react-native';
 
-const BACKEND_URL = 'http://backedIP:5000/api/find-game';
+const BACKEND_URL = 'http://IP:5000/api/find-game';
 
 const SPORTS = [
   'Basketball', 'Soccer', 'Baseball', 'Volleyball',

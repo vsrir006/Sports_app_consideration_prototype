@@ -11,7 +11,7 @@ import {
   Text,
   View,
 } from 'react-native';
-const BACKEND_URL = 'http://192.168.31.197:5000/api/signup';
+const BACKEND_URL = 'http://IP:5000/api/signup';
 type Sport = { sport: string; skillLevel?: string; ratingSystem?: string; officialRating?: string };
 type Profile = {
   uid:       string;

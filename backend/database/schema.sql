@@ -115,3 +115,75 @@ CREATE TABLE UserSports (
     PRIMARY KEY (uid, sport)
 );
 
+CREATE TABLE matchmaking_pools (
+    pool_id SERIAL PRIMARY KEY,
+    sport VARCHAR(40) NOT NULL,
+
+    window_start TIMESTAMPTZ NOT NULL,
+    window_end   TIMESTAMPTZ NOT NULL,
+
+    is_rated BOOLEAN NOT NULL DEFAULT TRUE,
+    rating_restricted BOOLEAN NOT NULL DEFAULT FALSE,
+    minimum_rating NUMERIC(6,2),
+    maximum_rating NUMERIC(6,2),
+
+    min_players INTEGER NOT NULL,
+    max_players INTEGER NOT NULL,
+
+    status VARCHAR(20) NOT NULL DEFAULT 'SEARCHING',
+
+
+    notice_deadline TIMESTAMPTZ,
+    expires_at TIMESTAMPTZ NOT NULL,
+
+    finalized_location_id INTEGER REFERENCES locations(location_id),
+    finalized_game_id INTEGER REFERENCES games(game_id),
+
+    created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX idx_matchmaking_pools_sport_status
+    ON matchmaking_pools (sport, status);
+
+CREATE INDEX idx_matchmaking_pools_notice_deadline
+    ON matchmaking_pools (notice_deadline)
+    WHERE status IN ('SEARCHING', 'PROVISIONAL');
+
+
+
+CREATE TABLE matchmaking_participants (
+    participant_id SERIAL PRIMARY KEY,
+    pool_id INTEGER NOT NULL REFERENCES matchmaking_pools(pool_id),
+    uid UUID NOT NULL REFERENCES users(uid),
+
+    username_snapshot VARCHAR(30) NOT NULL,
+    rating_snapshot NUMERIC(6,2) NOT NULL,
+
+    departure_lat DOUBLE PRECISION NOT NULL,
+    departure_lng DOUBLE PRECISION NOT NULL,
+    travel_radius_miles NUMERIC(6,2) NOT NULL,
+
+    window_start TIMESTAMPTZ NOT NULL,
+    window_end   TIMESTAMPTZ NOT NULL,
+    min_notice_minutes INTEGER NOT NULL DEFAULT 60,
+
+    is_rated_pref BOOLEAN,
+
+
+    candidate_locations JSONB NOT NULL DEFAULT '[]',
+
+    status VARCHAR(20) NOT NULL DEFAULT 'ACTIVE',
+
+
+    joined_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+
+    UNIQUE (pool_id, uid)
+);
+
+CREATE INDEX idx_matchmaking_participants_pool
+    ON matchmaking_participants (pool_id)
+    WHERE status = 'ACTIVE';
+
+CREATE INDEX idx_matchmaking_participants_uid
+    ON matchmaking_participants (uid);

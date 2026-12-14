@@ -1,6 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useRouter } from 'expo-router';
-import React, { useCallback, useState } from 'react';
+import { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -16,7 +16,7 @@ import {
 } from 'react-native';
 
 // ─── replace with your actual backend URL ──────────
-const BACKEND_URL = 'http://serverIPaddress:5000/api/add_sport';
+const BACKEND_URL = 'http://IP:5000/api/add_sport';
 
 
 // Sports that use their own official rating systems

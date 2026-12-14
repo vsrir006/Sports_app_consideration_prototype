@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useFocusEffect, useRouter } from 'expo-router';
-import React, { useCallback, useState } from 'react';
+import { useCallback, useState } from 'react';
 import {
   Image,
   Pressable,
@@ -13,7 +13,6 @@ import {
 type Tile = { label: string; route: string; accent: string };
 
 const TILES: Tile[] = [
-  
   
   { label: 'Create Game',   route: '/find_games',  accent: '#1A73E8'  },
   { label: 'Manage Teams',  route: '/create_team', accent: '#1A73E8'  },

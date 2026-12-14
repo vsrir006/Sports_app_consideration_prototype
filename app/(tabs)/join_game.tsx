@@ -1,6 +1,6 @@
 import * as Location from 'expo-location';
 import { useRouter } from 'expo-router';
-import React, { useState } from 'react';
+import { useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -15,7 +15,7 @@ import {
   View,
 } from 'react-native';
 
-const BACKEND_URL = 'http://serverIPgit :5000';
+const BACKEND_URL = 'http://IP:5000';
 
 const SPORTS = [
   'Basketball','Soccer','Baseball','Volleyball','Tennis',

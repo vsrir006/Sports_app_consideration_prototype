@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from 'expo-router';
-import React, { useState } from 'react';
+import { useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -17,7 +17,7 @@ import {
   View,
 } from 'react-native';
 
-const BACKEND_URL = 'http:/backendIP:5000/api';
+const BACKEND_URL = 'http://IP:5000/api';
 
 const GENDERS = ['Male', 'Female', 'Non-binary', 'Prefer not to say'];
 
