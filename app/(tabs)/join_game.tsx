@@ -1,21 +1,21 @@
 import * as Location from 'expo-location';
 import { useRouter } from 'expo-router';
-import React, { useState } from 'react';
+import { useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
   KeyboardAvoidingView,
   Platform,
   Pressable,
-  SafeAreaView,
   ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { API_BASE } from '@/constants/api';
 
-const BACKEND_URL = 'http://serverIPgit :5000';
 
 const SPORTS = [
   'Basketball','Soccer','Baseball','Volleyball','Tennis',
@@ -70,7 +70,7 @@ export default function JoinGameScreen() {
         ...(sport ? { sport } : {}),
       });
 
-      const res  = await fetch(`${BACKEND_URL}/api/games/nearby?${params}`);
+      const res  = await fetch(`${API_BASE}/api/games/nearby?${params}`);
       const text = await res.text();
       if (!res.ok) throw new Error(text);
       const data = JSON.parse(text);

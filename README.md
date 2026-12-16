@@ -48,9 +48,9 @@ source venv/Scripts/activate
 pip install all the requirements I mentioned individually or:  pip install -r whatever.txtfiletheyarein.
 python server.py
 ```
-Before this can work, since this is still mid-development, several frontend files have a hard-coded backend path seen as 
-```bash
-const BACKEND_URL = 'http://serverIPgit :5000'; 
+Before this can work, set your backend address in one place, `constants/api.ts`:
+```ts
+export const API_BASE = 'http://YOUR_IPV4:5000';
 ```
-You will find these files under /app/(tabs). To get your server IP, just open Command Prompt and type ipconfig, then copy your IPv4 address 
+To get your IP, open Command Prompt and type ipconfig, then copy your IPv4 address. If the backend can't be reached, the Games tab shows demo data with a "Server unreachable" banner.
 You should be all good to run now. Let me know if there are any issues with your setup. 

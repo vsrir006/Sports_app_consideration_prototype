@@ -1,22 +1,22 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useRouter } from 'expo-router';
-import React, { useCallback, useState } from 'react';
+import { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
   KeyboardAvoidingView,
   Platform,
   Pressable,
-  SafeAreaView,
   ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { API_BASE } from '@/constants/api';
 
 // ─── replace with your actual backend URL ──────────
-const BACKEND_URL = 'http://serverIPaddress:5000/api/add_sport';
 
 
 // Sports that use their own official rating systems
@@ -117,7 +117,7 @@ export default function AddSportScreen() {
       const uid = user.uid;
 
 
-      await fetch(`${BACKEND_URL}`, {
+      await fetch(`${API_BASE}/api/add_sport`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -273,7 +273,7 @@ export default function AddSportScreen() {
             }
           </Pressable>
 
-          <Pressable onPress={() => router.replace('/home')} style={s.back}>
+          <Pressable onPress={() => router.replace('/')} style={s.back}>
             <Text style={s.backText}>← Back</Text>
           </Pressable>
         </ScrollView>

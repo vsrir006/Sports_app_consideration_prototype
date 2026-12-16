@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from 'expo-router';
-import React, { useState } from 'react';
+import { useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -9,15 +9,15 @@ import {
   KeyboardAvoidingView,
   Platform,
   Pressable,
-  SafeAreaView,
   ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { API_BASE } from '@/constants/api';
 
-const BACKEND_URL = 'http:/backendIP:5000/api';
 
 const GENDERS = ['Male', 'Female', 'Non-binary', 'Prefer not to say'];
 
@@ -102,7 +102,7 @@ const handleSignup = async () => {
       formData.append('photo', { uri: photo, name: filename, type: `image/${ext}` } as any);
     }
 
-    const res = await fetch(`${BACKEND_URL}/signup`, {
+    const res = await fetch(`${API_BASE}/api/signup`, {
       method:  'POST',
       headers: { 'Content-Type': 'multipart/form-data' },
       body:    formData,
@@ -127,11 +127,11 @@ const handleSignup = async () => {
       console.warn('Backend signup warning:', err);
     }
 
-    router.replace('/home');
+    router.replace('/');
   } catch (err: any) {
     // Server unreachable — still proceed since we saved locally
     console.warn('Backend unreachable, continuing offline:', err.message);
-    router.replace('/home');
+    router.replace('/');
   } finally {
     setSubmitting(false);
   }

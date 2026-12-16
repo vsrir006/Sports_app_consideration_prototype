@@ -1,18 +1,18 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
   Pressable,
-  SafeAreaView,
   ScrollView,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { API_BASE } from '@/constants/api';
 
-const BACKEND_URL = 'http://deviceIP:5000';
 
 type Game = {
   game_id:         number;
@@ -36,6 +36,7 @@ type Game = {
   // Joined from Location
   place_name?:     string;
   distance_m?:     number;
+  is_matchmade?: boolean;
 };
 
 type Profile = { uid: string; username: string; rating?: number };
@@ -67,6 +68,9 @@ export default function FindGameResultsScreen() {
       AsyncStorage.setItem('last_game_results', JSON.stringify({
         games: incomingGames, radius, sport, lat, lng,
       }));
+    }
+    else {
+      AsyncStorage.removeItem('last_game_results');
     }
   }, [games]);
 
@@ -150,7 +154,7 @@ export default function FindGameResultsScreen() {
     if (!profile) return;
     setJoiningId(game.game_id);
     try {
-      const res = await fetch(`${BACKEND_URL}/api/games/${game.game_id}/join`, {
+      const res = await fetch(`${API_BASE}/api/games/${game.game_id}/join`, {
         method:  'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

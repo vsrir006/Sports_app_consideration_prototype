@@ -1,11 +1,7 @@
-import json
-import math
 import os
-import time
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
-import requests
 from dotenv import load_dotenv
 from flask import Flask, jsonify, request
 from flask_cors import CORS
@@ -21,10 +17,11 @@ from database.routes.game_db import (
     get_user_joined_games,
     cancel_game,
 )
+from database.routes.valhalla import get_route
 
 from database.routes.location_db import (
     upsert_location,
-    get_location,
+    get_location_by_id,
     #get_all_locations,
 )
 
@@ -41,12 +38,22 @@ from database.routes.user_db import (
     get_user_by_username,
 )
 
+from services.venue_search import (
+    search_and_upsert_venues,
+)
+from services.weather import get_weather
+
+from matchmaking.engine import (
+    request_match,
+    get_match_status,
+    cancel_match_request,
+)
+
 # ─── Setup ────────────────────────────────────────────────────────────────────
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 load_dotenv(os.path.join(BASE_DIR, '.env'))          # backend/.env
 load_dotenv(os.path.join(BASE_DIR, '..', '.env')) 
 
-API_KEY  = os.getenv("API_KEY")
 LOCAL_TZ = ZoneInfo("America/Los_Angeles")
 
 app = Flask(__name__)
@@ -63,40 +70,27 @@ CORS(app)
 #  HELPERS
 # ══════════════════════════════════════════════════════════════════════════════
 
-def haversine_miles(lat1, lng1, lat2, lng2):
-    R    = 6371.0
-    dlat = math.radians(lat2 - lat1)
-    dlng = math.radians(lng2 - lng1)
-    a    = (math.sin(dlat / 2) ** 2
-            + math.cos(math.radians(lat1))
-            * math.cos(math.radians(lat2))
-            * math.sin(dlng / 2) ** 2)
-    return (R * 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a))) / 1.609
-
-
-def get_place_hours(place_id: str):
-    """Fetch weekday_text from Place Details API."""
-    url    = "https://maps.googleapis.com/maps/api/place/details/json"
-    params = {"place_id": place_id, "fields": "opening_hours", "key": API_KEY}
-    try:
-        
-        res  = requests.get(url, params=params, timeout=5)
-        data = res.json()
-        return data.get("result", {}).get("opening_hours", {}).get("weekday_text")
-    except Exception:
-        return None
-
-
-# def load_users() -> dict:
-#     if not os.path.exists(USERS_FILE):
-#         return {}
-#     with open(USERS_FILE, "r") as f:
-#         return json.load(f)
-
-
-# def save_users(users: dict):
-#     with open(USERS_FILE, "w") as f:
-#         json.dump(users, f, indent=2)
+def decode_polyline6(encoded: str) -> list[list[float]]:
+    """Decode a Valhalla shape (Google polyline algorithm, precision 6) into
+    [[lat, lng], ...] so the app can draw it without a polyline library."""
+    coords, index, lat, lng = [], 0, 0, 0
+    while index < len(encoded):
+        for which in (0, 1):
+            shift = result = 0
+            while True:
+                b = ord(encoded[index]) - 63
+                index += 1
+                result |= (b & 0x1F) << shift
+                shift += 5
+                if b < 0x20:
+                    break
+            delta = ~(result >> 1) if result & 1 else result >> 1
+            if which == 0:
+                lat += delta
+            else:
+                lng += delta
+        coords.append([lat / 1e6, lng / 1e6])
+    return coords
 
 
 #  LOCATION ROUTES
@@ -134,23 +128,23 @@ def add_sport():
         "rating": float(record.rating),
         "ratingSystem": record.rating_system,
     }), 201
+
+
 @app.route("/api/find-game", methods=["POST"])
 def find_game():
-    print("\n" + "─" * 50)
-    print(f"[{datetime.now(LOCAL_TZ).strftime('%H:%M:%S')}] {request.method} {request.path}")
-    print("REQUEST RECEIVED")
-    print(request.headers)
-    print(request.get_data(as_text=True))
-    
-    print("===================")
-    data = request.get_json(silent=True)
-    print("BODY:", data)
     """
     Body: { sport, radius (miles), latitude, longitude }
-    Returns: { locations: [ { place_name, distance_m, hours, lat, lng, location_id, sports } ] }
+    Returns: { locations: [ { place_name, distance_m, driving_distance_miles,
+                               driving_time_minutes, distance_source, hours,
+                               lat, lng, location_id, sports } ] }
+
+    Thin wrapper — the OpenStreetMap / Haversine / Valhalla pipeline now
+    lives in services.venue_search.search_and_upsert_venues(), which is
+    the same function the matchmaking engine calls to build candidate
+    location lists. One implementation, two callers — the debug logging
+    you added lives there now too.
     """
     data = request.get_json(silent=True)
-   
     if not data:
         return jsonify({"error": "No JSON body received"}), 400
 
@@ -169,79 +163,13 @@ def find_game():
     except (TypeError, ValueError):
         return jsonify({"error": "radius, latitude, and longitude must be numbers"}), 400
 
-    radius_metres   = radius * 1609.34
-    url             = "https://maps.googleapis.com/maps/api/place/nearbysearch/json"
-    all_locations   = []
-    next_page_token = None
+    try:
+        locations = search_and_upsert_venues(sport, user_lat, user_lng, radius)
+    except RuntimeError as e:
+        print(f"[find-game] venue search failed: {e}")
+        return jsonify({"error": str(e)}), 502
 
-    for page in range(1):
-        params = (
-            {"pagetoken": next_page_token, "key": API_KEY}
-            if next_page_token else
-            {"location": f"{user_lat},{user_lng}", "radius": radius_metres,
-             "keyword": sport, "key": API_KEY}
-        )
-
-        try:
-            print("Calling Google Places...")
-            response = requests.get(url, params=params, timeout=10)
-            print("Google responded!")
-            response.raise_for_status()
-            places_data = response.json()
-            print(places_data)
-        except requests.RequestException as e:
-            return jsonify({"error": f"Google Maps request failed: {str(e)}"}), 502
-
-        print(f"[page {page+1}] status={places_data.get('status')} | "
-              f"results={len(places_data.get('results', []))} | "
-              f"next_page={'YES' if places_data.get('next_page_token') else 'NONE'}")
-
-        if places_data.get("status") not in ("OK", "ZERO_RESULTS"):
-            return jsonify({
-                "error":   f"Google Maps error: {places_data.get('status')}",
-                "details": places_data.get("error_message", ""),
-            }), 502
-
-        for place in places_data.get("results", []):
-            place_lat = place["geometry"]["location"]["lat"]
-            place_lng = place["geometry"]["location"]["lng"]
-
-            distance = haversine_miles(user_lat, user_lng, place_lat, place_lng)
-
-    # Skip anything outside the requested radius
-            if distance > radius:
-                continue
-
-            record = upsert_location(
-                place_name=place["name"],
-                latitude=place_lat,
-                longitude=place_lng,
-                
-                address=place.get("vicinity", ""),
-                google_place_id=place["place_id"],
-                sport = sport,
-            )
-
-            hours = get_place_hours(place["place_id"])
-
-
-            all_locations.append({
-                "place_name": place["name"],
-                "distance_m": round(distance, 2),
-                "hours": hours,
-                "lat": place_lat,
-                "lng": place_lng,
-                "location_id": record.location_id,
-                "sports": record.sports,
-            })
-        next_page_token = places_data.get("next_page_token")
-        if not next_page_token:
-            break
-        time.sleep(2)
-
-    all_locations.sort(key=lambda x: x["distance_m"])
-    return jsonify({"locations": all_locations}), 200
-
+    return jsonify({"locations": locations}), 200
 
 @app.route("/api/select-venue", methods=["POST"])
 def select_venue():
@@ -265,7 +193,10 @@ def select_venue():
 @app.route("/api/location/<location_id>", methods=["GET"])
 def get_location_detail(location_id):
     """Return full record for a single location by its DB id."""
-    location = get_location(location_id)
+    try:
+        location = get_location_by_id(int(location_id))
+    except ValueError:
+        return jsonify({"error": "location_id must be a number"}), 400
 
     if location is None:
         return jsonify({"error": "Location not found"}),404
@@ -284,62 +215,13 @@ def get_location_detail(location_id):
 
         "longitude": location.longitude,
 
-        "google_place_id": location.google_place_id,
+        "source_id": location.google_place_id,   # e.g. "osm:node/123"
 
         "times_used": location.times_used,
 
         "sports": location.sports,
 
     }),200
-
-"""
-@app.route("/api/location/<location_id>/leaderboard", methods=["GET"])
-def location_leaderboard(location_id):
-   
-    sport  = request.args.get("sport")
-    db     = {loc["location_id"]: loc for loc in get_all_locations()}
-    if location_id not in db:
-        return jsonify({"error": "Location not found"}), 404
-
-    record = db[location_id]
-    board  = record["leaderboard"]
-    if sport:
-        board = [e for e in board if e["sport"] == sport]
-    board  = sorted(board, key=lambda e: e["player_rate"], reverse=True)
-    return jsonify({"leaderboard": board}), 200
-"""
-
-#@app.route("/api/location/<location_id>/leaderboard", methods=["POST"])
-# def add_leaderboard(location_id):
-#     """
-#     Body: { sport, player_name, player_uid, player_rate }
-#     Adds or updates a leaderboard entry.
-#     """
-#     data = request.get_json(silent=True)
-#     if not data:
-#         return jsonify({"error": "No JSON body received"}), 400
-
-#     required = ["sport", "player_name", "player_uid", "player_rate"]
-#     missing  = [k for k in required if k not in data]
-#     if missing:
-#         return jsonify({"error": f"Missing fields: {missing}"}), 400
-
-#     db = {loc["location_id"]: loc for loc in get_all_locations()}
-#     if location_id not in db:
-#         return jsonify({"error": "Location not found"}), 404
-
-#     record = db[location_id]
-#     result = add_leaderboard_entry(
-#         name        = record.name,
-#         lat         = record.lat,
-#         lng         = record.lng,
-#         sport       = data["sport"],
-#         player_name = data["player_name"],
-#         player_uid  = data["player_uid"],
-#         player_rate = int(data["player_rate"]),
-#     )
-#     return jsonify({"success": True, "location": result}), 200
-
 
 
 #  USER ROUTES -pertains to all accses to the user table
@@ -522,5 +404,140 @@ def api_user_games(uid):
     joined = [g for g in get_user_joined_games(uid) if g["host_uid"] != uid]
     return jsonify({"hosted": hosted, "joined": joined}), 200
 #execute command
+#  MATCHMAKING ROUTES
+#  Priority order (enforced inside matchmaking.engine.request_match):
+#    1. compatible manual game  2. compatible generated game
+#    3. compatible pool         4. new pool
+# ─────────────────────────────────────────────────────────────────────────────
+
+@app.route("/api/matchmake", methods=["POST"])
+def api_matchmake():
+    """
+    Body: {
+        uid, username, sport,
+        latitude, longitude, max_travel_miles,
+        window_start, window_end,          # ISO 8601
+        min_notice_minutes,
+        is_rated, rating_restricted, minimum_rating, maximum_rating
+    }
+
+    Returns immediately — either a direct MATCHED result (an existing
+    game had room) or a SEARCHING/PROVISIONAL state with a request_id
+    to poll via GET /api/matchmake/<request_id>.
+    """
+    print("[api_matchmake] HTTP request received")
+    data = request.get_json(silent=True)
+    if not data:
+        return jsonify({"error": "No JSON body received"}), 400
+
+    required = ["uid", "username", "sport", "latitude", "longitude",
+                "max_travel_miles", "window_start", "window_end",
+                "min_notice_minutes", "is_rated"]
+    missing = [k for k in required if data.get(k) is None]
+    if missing:
+        return jsonify({"error": f"Missing fields: {missing}"}), 400
+
+    try:
+        window_start = datetime.fromisoformat(data["window_start"].replace("Z", "+00:00"))
+        window_end   = datetime.fromisoformat(data["window_end"].replace("Z", "+00:00"))
+    except ValueError:
+        return jsonify({"error": "window_start/window_end must be ISO 8601"}), 400
+
+    try:
+        result = request_match(
+            uid                 = data["uid"],
+            username             = data["username"],
+            sport                = data["sport"],
+            departure_lat        = float(data["latitude"]),
+            departure_lng        = float(data["longitude"]),
+            max_travel_miles     = float(data["max_travel_miles"]),
+            window_start         = window_start,
+            window_end            = window_end,
+            min_notice_minutes    = int(data["min_notice_minutes"]),
+            is_rated              = bool(data["is_rated"]),
+            rating_restricted     = bool(data.get("rating_restricted", False)),
+            minimum_rating        = float(data["minimum_rating"]) if data.get("minimum_rating") else None,
+            maximum_rating        = float(data["maximum_rating"]) if data.get("maximum_rating") else None,
+        )
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+    if "error" in result:
+        return jsonify(result), 400
+
+    status_code = 201 if result.get("status") == "MATCHED" else 202
+    return jsonify(result), status_code
+
+
+@app.route("/api/matchmake/<int:request_id>", methods=["GET"])
+def api_matchmake_status(request_id):
+    result = get_match_status(request_id)
+    if "error" in result:
+        return jsonify(result), 404
+    return jsonify(result), 200
+
+
+@app.route("/api/matchmake/<int:request_id>", methods=["DELETE"])
+def api_matchmake_cancel(request_id):
+    result = cancel_match_request(request_id)
+    if "error" in result:
+        return jsonify(result), 400
+    return jsonify(result), 200
+
+
+#  MAP / WEATHER ROUTES
+
+@app.route("/api/route-eta", methods=["POST"])
+def route_eta():
+    """
+    Body: { origin_lat, origin_lng, dest_lat, dest_lng, costing? }
+    Returns: { distance_miles, eta_minutes, path: [[lat, lng], ...] }
+    Driving route from your own Valhalla server, for drawing on the venue map.
+    """
+    data = request.get_json(silent=True) or {}
+    try:
+        origin = (float(data["origin_lat"]), float(data["origin_lng"]))
+        dest   = (float(data["dest_lat"]),   float(data["dest_lng"]))
+    except (KeyError, TypeError, ValueError):
+        return jsonify({"error": "origin_lat, origin_lng, dest_lat, dest_lng required"}), 400
+    try:
+        route = get_route(origin, dest, costing=data.get("costing", "auto"), timeout=15)
+    except Exception as exc:
+        # Body of Valhalla's reply, if it sent one (it explains "no route" errors).
+        detail = getattr(getattr(exc, "response", None), "text", "") or ""
+        print(f"[route-eta] Valhalla route {origin} -> {dest} failed: {exc!r} {detail[:300]}")
+        return jsonify({"error": f"No route: {detail[:200] or exc}"}), 503
+    return jsonify({
+        "distance_miles": round(route["distance_miles"], 2),
+        "eta_minutes":    round(route["time_minutes"], 1),
+        "path":           decode_polyline6(route["shape"]),
+    }), 200
+
+
+@app.route("/api/weather", methods=["GET"])
+def api_weather():
+    """
+    Query: latitude, longitude, when? (ISO 8601, e.g. a game's scheduled_time)
+    Returns: { current, at_time?, stale, fetched_at }
+          or { unavailable: true, message, retry_after_s }  — see services/weather.py
+    """
+    try:
+        lat = float(request.args["latitude"])
+        lng = float(request.args["longitude"])
+    except (KeyError, ValueError):
+        return jsonify({"error": "latitude and longitude required"}), 400
+
+    when = None
+    if request.args.get("when"):
+        try:
+            when = datetime.fromisoformat(request.args["when"].replace("Z", "+00:00"))
+        except ValueError:
+            return jsonify({"error": "when must be ISO 8601"}), 400
+
+    # Never fails on provider trouble: returns {"unavailable": true, ...} and
+    # queues the location for a background retry (see services/weather.py).
+    return jsonify(get_weather(lat, lng, when)), 200
+
+
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=5000, debug=True)

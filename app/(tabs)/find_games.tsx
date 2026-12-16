@@ -1,22 +1,22 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Location from 'expo-location';
 import { useFocusEffect, useRouter } from 'expo-router';
-import React, { useCallback, useState } from 'react';
+import { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
   KeyboardAvoidingView,
   Platform,
   Pressable,
-  SafeAreaView,
   ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { API_BASE } from '@/constants/api';
 
-const BACKEND_URL = 'http://backedIP:5000/api/find-game';
 
 const SPORTS = [
   'Basketball', 'Soccer', 'Baseball', 'Volleyball',
@@ -97,7 +97,7 @@ export default function FindGameScreen() {
 
     setSearching(true);
     try {
-      const res = await fetch(BACKEND_URL, {
+      const res = await fetch(`${API_BASE}/api/find-game`, {
         method:  'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -211,7 +211,7 @@ export default function FindGameScreen() {
             }
           </Pressable>
 
-          <Pressable onPress={() => router.replace('/home')} style={s.back}>
+          <Pressable onPress={() => router.replace('/')} style={s.back}>
             <Text style={s.backText}>← Back</Text>
           </Pressable>
 

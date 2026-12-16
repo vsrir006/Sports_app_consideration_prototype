@@ -1,22 +1,22 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import React, { useCallback, useState } from 'react';
+import { useCallback, useState } from 'react';
 import {
-    ActivityIndicator,
-    Alert,
-    KeyboardAvoidingView,
-    Platform,
-    Pressable,
-    SafeAreaView,
-    ScrollView,
-    StyleSheet,
-    Switch,
-    Text,
-    TextInput,
-    View,
+  ActivityIndicator,
+  Alert,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Switch,
+  Text,
+  TextInput,
+  View,
 } from 'react-native';
-const BACKEND_URL = 'http://BackedIP:5000';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { API_BASE } from '@/constants/api';
 
 const SPORTS = [
   'Basketball','Soccer','Baseball','Volleyball','Tennis',
@@ -141,7 +141,7 @@ export default function CreateGameScreen() {
         is_matchmade:           false,
       };
 
-      const res = await fetch(`${BACKEND_URL}/api/games`, {
+      const res = await fetch(`${API_BASE}/api/games`, {
         method:  'POST',
         headers: { 'Content-Type': 'application/json' },
         body:    JSON.stringify(body),
@@ -154,7 +154,7 @@ export default function CreateGameScreen() {
 
       await AsyncStorage.removeItem('selected_venue');
       Alert.alert('Game created! 🎉', gameName.trim(), [
-        { text: 'OK', onPress: () => router.replace('/home') }
+        { text: 'OK', onPress: () => router.replace('/') }
       ]);
     } catch (err: any) {
       Alert.alert('Failed', err.message ?? 'Unknown error');
