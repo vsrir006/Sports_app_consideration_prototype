@@ -1,11 +1,7 @@
-import json
-import math
 import os
-import time
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
-import requests
 from dotenv import load_dotenv
 from flask import Flask, jsonify, request
 from flask_cors import CORS
@@ -21,11 +17,11 @@ from database.routes.game_db import (
     get_user_joined_games,
     cancel_game,
 )
-from database.routes.valhalla import get_matrix
+from database.routes.valhalla import get_route
 
 from database.routes.location_db import (
     upsert_location,
-    get_location,
+    get_location_by_id,
     #get_all_locations,
 )
 
@@ -45,6 +41,7 @@ from database.routes.user_db import (
 from services.venue_search import (
     search_and_upsert_venues,
 )
+from services.weather import get_weather
 
 from matchmaking.engine import (
     request_match,
@@ -57,7 +54,6 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 load_dotenv(os.path.join(BASE_DIR, '.env'))          # backend/.env
 load_dotenv(os.path.join(BASE_DIR, '..', '.env')) 
 
-API_KEY  = os.getenv("API_KEY")
 LOCAL_TZ = ZoneInfo("America/Los_Angeles")
 
 app = Flask(__name__)
@@ -74,28 +70,27 @@ CORS(app)
 #  HELPERS
 # ══════════════════════════════════════════════════════════════════════════════
 
-def haversine_miles(lat1, lng1, lat2, lng2):
-    R    = 6371.0
-    dlat = math.radians(lat2 - lat1)
-    dlng = math.radians(lng2 - lng1)
-    a    = (math.sin(dlat / 2) ** 2
-            + math.cos(math.radians(lat1))
-            * math.cos(math.radians(lat2))
-            * math.sin(dlng / 2) ** 2)
-    return (R * 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a))) / 1.609
-
-
-def get_place_hours(place_id: str):
-    """Fetch weekday_text from Place Details API."""
-    url    = "https://maps.googleapis.com/maps/api/place/details/json"
-    params = {"place_id": place_id, "fields": "opening_hours", "key": API_KEY}
-    try:
-        
-        res  = requests.get(url, params=params, timeout=5)
-        data = res.json()
-        return data.get("result", {}).get("opening_hours", {}).get("weekday_text")
-    except Exception:
-        return None
+def decode_polyline6(encoded: str) -> list[list[float]]:
+    """Decode a Valhalla shape (Google polyline algorithm, precision 6) into
+    [[lat, lng], ...] so the app can draw it without a polyline library."""
+    coords, index, lat, lng = [], 0, 0, 0
+    while index < len(encoded):
+        for which in (0, 1):
+            shift = result = 0
+            while True:
+                b = ord(encoded[index]) - 63
+                index += 1
+                result |= (b & 0x1F) << shift
+                shift += 5
+                if b < 0x20:
+                    break
+            delta = ~(result >> 1) if result & 1 else result >> 1
+            if which == 0:
+                lat += delta
+            else:
+                lng += delta
+        coords.append([lat / 1e6, lng / 1e6])
+    return coords
 
 
 #  LOCATION ROUTES
@@ -135,17 +130,6 @@ def add_sport():
     }), 201
 
 
-# ─────────────────────────────────────────────────────────────────────────────
-# PATCH: replace the entire find_game() function in server.py with this.
-# Also add near your other imports (alongside the location_db import block):
-#
-#     from services.venue_search import search_and_upsert_venues
-#
-# You can then remove the now-unused haversine_miles / get_place_hours
-# helper functions from server.py if nothing else calls them, and the
-# `import time` / `requests` imports if find_game() was their only user.
-# ─────────────────────────────────────────────────────────────────────────────
-
 @app.route("/api/find-game", methods=["POST"])
 def find_game():
     """
@@ -154,7 +138,7 @@ def find_game():
                                driving_time_minutes, distance_source, hours,
                                lat, lng, location_id, sports } ] }
 
-    Thin wrapper — the Google Places / Haversine / Valhalla pipeline now
+    Thin wrapper — the OpenStreetMap / Haversine / Valhalla pipeline now
     lives in services.venue_search.search_and_upsert_venues(), which is
     the same function the matchmaking engine calls to build candidate
     location lists. One implementation, two callers — the debug logging
@@ -182,6 +166,7 @@ def find_game():
     try:
         locations = search_and_upsert_venues(sport, user_lat, user_lng, radius)
     except RuntimeError as e:
+        print(f"[find-game] venue search failed: {e}")
         return jsonify({"error": str(e)}), 502
 
     return jsonify({"locations": locations}), 200
@@ -208,7 +193,10 @@ def select_venue():
 @app.route("/api/location/<location_id>", methods=["GET"])
 def get_location_detail(location_id):
     """Return full record for a single location by its DB id."""
-    location = get_location(location_id)
+    try:
+        location = get_location_by_id(int(location_id))
+    except ValueError:
+        return jsonify({"error": "location_id must be a number"}), 400
 
     if location is None:
         return jsonify({"error": "Location not found"}),404
@@ -227,7 +215,7 @@ def get_location_detail(location_id):
 
         "longitude": location.longitude,
 
-        "google_place_id": location.google_place_id,
+        "source_id": location.google_place_id,   # e.g. "osm:node/123"
 
         "times_used": location.times_used,
 
@@ -495,6 +483,60 @@ def api_matchmake_cancel(request_id):
     if "error" in result:
         return jsonify(result), 400
     return jsonify(result), 200
+
+
+#  MAP / WEATHER ROUTES
+
+@app.route("/api/route-eta", methods=["POST"])
+def route_eta():
+    """
+    Body: { origin_lat, origin_lng, dest_lat, dest_lng, costing? }
+    Returns: { distance_miles, eta_minutes, path: [[lat, lng], ...] }
+    Driving route from your own Valhalla server, for drawing on the venue map.
+    """
+    data = request.get_json(silent=True) or {}
+    try:
+        origin = (float(data["origin_lat"]), float(data["origin_lng"]))
+        dest   = (float(data["dest_lat"]),   float(data["dest_lng"]))
+    except (KeyError, TypeError, ValueError):
+        return jsonify({"error": "origin_lat, origin_lng, dest_lat, dest_lng required"}), 400
+    try:
+        route = get_route(origin, dest, costing=data.get("costing", "auto"), timeout=15)
+    except Exception as exc:
+        # Body of Valhalla's reply, if it sent one (it explains "no route" errors).
+        detail = getattr(getattr(exc, "response", None), "text", "") or ""
+        print(f"[route-eta] Valhalla route {origin} -> {dest} failed: {exc!r} {detail[:300]}")
+        return jsonify({"error": f"No route: {detail[:200] or exc}"}), 503
+    return jsonify({
+        "distance_miles": round(route["distance_miles"], 2),
+        "eta_minutes":    round(route["time_minutes"], 1),
+        "path":           decode_polyline6(route["shape"]),
+    }), 200
+
+
+@app.route("/api/weather", methods=["GET"])
+def api_weather():
+    """
+    Query: latitude, longitude, when? (ISO 8601, e.g. a game's scheduled_time)
+    Returns: { current, at_time?, stale, fetched_at }
+          or { unavailable: true, message, retry_after_s }  — see services/weather.py
+    """
+    try:
+        lat = float(request.args["latitude"])
+        lng = float(request.args["longitude"])
+    except (KeyError, ValueError):
+        return jsonify({"error": "latitude and longitude required"}), 400
+
+    when = None
+    if request.args.get("when"):
+        try:
+            when = datetime.fromisoformat(request.args["when"].replace("Z", "+00:00"))
+        except ValueError:
+            return jsonify({"error": "when must be ISO 8601"}), 400
+
+    # Never fails on provider trouble: returns {"unavailable": true, ...} and
+    # queues the location for a background retry (see services/weather.py).
+    return jsonify(get_weather(lat, lng, when)), 200
 
 
 if __name__ == "__main__":

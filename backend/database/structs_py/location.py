@@ -16,6 +16,7 @@ from sqlalchemy import (
     Float,
     Integer,
     DateTime,
+    Boolean,
     
 )
 from sqlalchemy.dialects.postgresql import ARRAY
@@ -61,6 +62,17 @@ class Location(Base):
         ARRAY(Text),
         nullable =False,
         default = list
+    )
+
+    # Raw OpenStreetMap opening_hours, e.g. "Mo-Fr 09:00-21:00" (often None).
+    opening_hours = Column(
+        Text
+    )
+
+    # True for sports centres / halls / gyms.
+    indoor = Column(
+        Boolean,
+        default=False
     )
     def __repr__(self):
         return (

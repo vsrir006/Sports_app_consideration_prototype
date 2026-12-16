@@ -2,30 +2,24 @@
 venue_search.py
 ────────────────
 Single source of truth for "given a sport + lat/lng + radius, find nearby
-venues" — Google Places → Haversine trim → upsert into Locations →
-Valhalla driving distance.
+venues": Locations table (filled from OpenStreetMap by import_venues.py)
+→ Haversine trim → Valhalla driving distance.
 
-Extracted out of server.py's /api/find-game handler so it can be reused
-by the matchmaking engine (candidate location generation) WITHOUT
-duplicating the Google Places / Haversine / Valhalla call sequence.
-
-server.py's /api/find-game route should now just call
-search_and_upsert_venues() and jsonify the result — no behavior change,
-just moved code.
+Used by /api/find-game and by the matchmaking engine. No external venue
+service is called at search time, so a search can't fail because a
+public server is busy.
 """
 
 import math
-import os
-import time
 
-import requests
-from dotenv import load_dotenv
-
-from database.routes.location_db import upsert_location
+from database.routes.location_db import find_locations_near
 from database.routes.valhalla import get_matrix
 
-load_dotenv()
-API_KEY = os.getenv("API_KEY")
+MAX_CANDIDATES = 30  # caps the Valhalla matrix size
+
+# Case-insensitive lookup to the exact names stored by import_venues.py.
+APP_SPORTS = ["Basketball", "Soccer", "Baseball", "Volleyball", "Tennis", "Badminton",
+              "Football", "Flag Football", "Pickleball", "Table Tennis"]
 
 
 def haversine_miles(lat1, lng1, lat2, lng2) -> float:
@@ -39,15 +33,12 @@ def haversine_miles(lat1, lng1, lat2, lng2) -> float:
     return (R * 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a))) / 1.609
 
 
-def get_place_hours(place_id: str):
-    url    = "https://maps.googleapis.com/maps/api/place/details/json"
-    params = {"place_id": place_id, "fields": "opening_hours", "key": API_KEY}
-    try:
-        res  = requests.get(url, params=params, timeout=5)
-        data = res.json()
-        return data.get("result", {}).get("opening_hours", {}).get("weekday_text")
-    except Exception:
-        return None
+def _canonical_sport(sport: str) -> str:
+    s = sport.strip()
+    for name in APP_SPORTS:
+        if name.lower() == s.lower():
+            return name
+    return s.title()
 
 
 def search_and_upsert_venues(
@@ -60,85 +51,51 @@ def search_and_upsert_venues(
     """
     Returns venues within radius_miles, sorted by real driving distance
     (falls back to straight-line if Valhalla can't route to a given point).
+    Name kept from when this also saved Google results, so callers don't change.
 
     Each result:
         {
             "place_name": str,
-            "distance_m": float,               # haversine miles
+            "address": str,
+            "distance_m": float,               # haversine miles (name kept for the app)
             "driving_distance_miles": float|None,
             "driving_time_minutes": float|None,
             "distance_source": "valhalla"|"haversine",
-            "hours": list[str]|None,
+            "hours": list[str]|None,           # one raw OSM string, e.g. ["Mo-Fr 09:00-21:00"]
+            "indoor": bool,
             "lat": float, "lng": float,
             "location_id": int,
             "sports": list[str],
         }
-
-    This is exactly the logic that used to live inline in
-    server.py's find_game() — moved here so matchmaking can call it
-    without re-implementing the Places/Haversine/Valhalla sequence.
     """
-    radius_metres   = radius_miles * 1609.34
-    url             = "https://maps.googleapis.com/maps/api/place/nearbysearch/json"
-    all_locations   = []
-    next_page_token = None
+    sport = _canonical_sport(sport)
+    rows = find_locations_near(sport, user_lat, user_lng, radius_miles)
+    if not rows:
+        print(f"[venue_search] no {sport} venues in the database near "
+              f"({user_lat:.3f}, {user_lng:.3f}). If this is unexpected, run import_venues.py.")
 
-    # NOTE: preserves the existing single-page behavior (range(1)) —
-    # not changing pagination semantics as part of this refactor.
-    for _page in range(1):
-        params = (
-            {"pagetoken": next_page_token, "key": API_KEY}
-            if next_page_token else
-            {"location": f"{user_lat},{user_lng}", "radius": radius_metres,
-             "keyword": sport, "key": API_KEY}
-        )
+    # Haversine trim, then keep the closest MAX_CANDIDATES for the matrix call.
+    candidates = []
+    for r in rows:
+        d = haversine_miles(user_lat, user_lng, r.latitude, r.longitude)
+        if d <= radius_miles:
+            candidates.append((d, r))
+    candidates.sort(key=lambda c: c[0])
+    candidates = candidates[:MAX_CANDIDATES]
 
-        try:
-            response = requests.get(url, params=params, timeout=10)
-            response.raise_for_status()
-            places_data = response.json()
-        except requests.RequestException as e:
-            raise RuntimeError(f"Google Maps request failed: {e}") from e
-
-        if places_data.get("status") not in ("OK", "ZERO_RESULTS"):
-            raise RuntimeError(
-                f"Google Maps error: {places_data.get('status')} "
-                f"{places_data.get('error_message', '')}"
-            )
-
-        for place in places_data.get("results", []):
-            place_lat = place["geometry"]["location"]["lat"]
-            place_lng = place["geometry"]["location"]["lng"]
-
-            distance = haversine_miles(user_lat, user_lng, place_lat, place_lng)
-            if distance > radius_miles:
-                continue
-
-            record = upsert_location(
-                place_name       = place["name"],
-                latitude         = place_lat,
-                longitude        = place_lng,
-                address          = place.get("vicinity", ""),
-                google_place_id  = place["place_id"],
-                sport            = sport,
-            )
-
-            hours = get_place_hours(place["place_id"]) if fetch_hours else None
-
-            all_locations.append({
-                "place_name":  place["name"],
-                "distance_m":  round(distance, 2),
-                "hours":       hours,
-                "lat":         place_lat,
-                "lng":         place_lng,
-                "location_id": record.location_id,
-                "sports":      record.sports,
-            })
-
-        next_page_token = places_data.get("next_page_token")
-        if not next_page_token:
-            break
-        time.sleep(2)
+    all_locations = []
+    for d, r in candidates:
+        all_locations.append({
+            "place_name":  r.place_name,
+            "address":     r.address or "",
+            "distance_m":  round(d, 2),
+            "hours":       [r.opening_hours] if (fetch_hours and r.opening_hours) else None,
+            "indoor":      bool(r.indoor),
+            "lat":         r.latitude,
+            "lng":         r.longitude,
+            "location_id": r.location_id,
+            "sports":      r.sports or [],
+        })
 
     if not all_locations:
         return []
@@ -152,11 +109,6 @@ def search_and_upsert_venues(
             costing      = "auto",
         )
     except Exception as exc:
-        # Valhalla being down/unreachable shouldn't break the whole
-        # endpoint — fall back to Haversine-only distance for everyone.
-        # Printing the full exception (not just a generic message) tells
-        # you WHY it failed — connection refused (wrong VALHALLA_URL /
-        # container not running) vs malformed request vs something else.
         print(f"[venue_search] Valhalla matrix call failed entirely, "
               f"falling back to Haversine for all {len(all_locations)} location(s).")
         print(f"[venue_search] Underlying error: {exc!r}")
@@ -175,10 +127,6 @@ def search_and_upsert_venues(
             fallback_count += 1
 
     if fallback_count:
-        # Per-location None (rather than the whole batch failing) means
-        # Valhalla responded fine but couldn't route to THAT specific
-        # point — usually because it's outside the OSM extract the tiles
-        # were built for.
         print(f"[venue_search] {fallback_count}/{len(all_locations)} location(s) fell back "
               f"to Haversine (outside the built tile extract, most likely).")
 

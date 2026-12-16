@@ -42,6 +42,7 @@ export default function TabLayout() {
       <Tabs.Screen name="find_game_results" options={{ ...HIDDEN, title: 'Games Near You' }} />
       <Tabs.Screen name="request_match"     options={{ ...HIDDEN, title: 'Find Me a Game' }} />
       <Tabs.Screen name="match_status"      options={{ ...HIDDEN, title: 'Match Status' }} />
+      <Tabs.Screen name="venue_map"         options={{ ...HIDDEN, title: 'Venue Map' }} />
     </Tabs>
   );
 }

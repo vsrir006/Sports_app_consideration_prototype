@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Alert,
   Pressable,
@@ -18,7 +18,9 @@ type GameLocation = {
   driving_time_minutes?: number | null;
   distance_source?: 'valhalla' | 'haversine';
   location_id?: number;
-  hours?: string[];
+  hours?: string[] | null;
+  address?: string;
+  indoor?: boolean;
   lat: number;
   lng: number;
 };
@@ -119,7 +121,7 @@ export default function GameResultsScreen() {
     return '#EA4335';
   };
 
-  const hoursToday = (hours?: string[]): string => {
+  const hoursToday = (hours?: string[] | null): string => {
     if (!hours?.length) return 'Hours unavailable';
     const days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
     const today = days[new Date().getDay()];
@@ -151,6 +153,11 @@ export default function GameResultsScreen() {
           <Pressable onPress={handleNewSearch} style={s.newSearchBtn}>
             <Text style={s.newSearchText}>New Search</Text>
           </Pressable>
+          {locations.length > 0 && (
+            <Pressable onPress={() => router.push('/venue_map')} style={s.newSearchBtn}>
+              <Text style={s.newSearchText}>🗺 Map</Text>
+            </Pressable>
+          )}
         </View>
       </View>
 
