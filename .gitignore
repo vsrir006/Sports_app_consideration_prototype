@@ -38,7 +38,7 @@ spreadsheet.env
 *.tsbuildinfo
 
 app-example
-
+maps/
 # generated native folders
 /ios
 /android

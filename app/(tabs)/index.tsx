@@ -2,6 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
 import {
+  Alert,
   FlatList,
   Modal,
   Platform,
@@ -15,7 +16,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { Game, SPORT_COLORS, SportType, Timeframe } from '@/constants/mockData';
+import { Game, SPORT_COLORS, sportColors, SportType, Timeframe } from '@/constants/mockData';
 import { useGames } from '@/context/GamesContext';
 
 const SPORTS: ('All' | SportType)[] = [
@@ -30,7 +31,14 @@ const TIMEFRAMES: ('All' | Timeframe)[] = ['All', 'Today', 'This Week'];
 
 export default function GamesScreen() {
   const router = useRouter();
-  const { games, toggleJoin, toggleWaitlist } = useGames();
+  const { games, source, refresh, toggleJoin, toggleWaitlist } = useGames();
+  const [refreshing, setRefreshing] = useState(false);
+
+  const onRefresh = async () => {
+    setRefreshing(true);
+    await refresh();
+    setRefreshing(false);
+  };
 
   const [selectedSport, setSelectedSport] = useState<'All' | SportType>('All');
   const [selectedTime, setSelectedTime] = useState<'All' | Timeframe>('All');
@@ -81,7 +89,7 @@ export default function GamesScreen() {
   };
 
   const renderCard = ({ item }: { item: Game }) => {
-    const sportTheme = SPORT_COLORS[item.sport];
+    const sportTheme = sportColors(item.sport);
     const spotsLeft = item.maxPlayers - item.playersJoined;
     const isFull = spotsLeft <= 0;
     const isAlmostFull = spotsLeft > 0 && spotsLeft <= 2;
@@ -306,8 +314,8 @@ export default function GamesScreen() {
           })}
 
           <Pressable
-            onPress={() => setOpenSpotsOnly((v) => !v)}
-            style={[styles.subChip, openSpotsOnly && styles.openOnlyActive]}
+            style={({ pressed }) => [styles.authBtn, pressed && styles.pressed]}
+            onPress={() => Alert.alert('Login', 'Login is not available yet. Please sign up to continue.')}
           >
             <Ionicons
               name={openSpotsOnly ? 'checkmark-circle' : 'ellipse-outline'}
@@ -326,8 +334,24 @@ export default function GamesScreen() {
         </ScrollView>
       </View>
 
+      {/* Backend status + matchmaking entry point */}
+      {source === 'mock' && (
+        <Pressable style={styles.demoBanner} onPress={onRefresh}>
+          <Ionicons name="cloud-offline-outline" size={16} color="#92400E" />
+          <Text style={styles.demoBannerText}>
+            Server unreachable — showing demo games. Tap to retry.
+          </Text>
+        </Pressable>
+      )}
+      <Pressable style={styles.matchBtn} onPress={() => router.push('/request_match')}>
+        <Ionicons name="flash-outline" size={18} color="#FFFFFF" />
+        <Text style={styles.matchBtnText}>Find me a game (auto-match)</Text>
+      </Pressable>
+
       {/* Games List */}
       <FlatList
+        refreshing={refreshing}
+        onRefresh={onRefresh}
         data={filteredGames}
         keyExtractor={(item) => item.id}
         contentContainerStyle={styles.listContent}
@@ -356,7 +380,7 @@ export default function GamesScreen() {
         >
           <Pressable style={styles.sheet} onPress={(e) => e.stopPropagation()}>
             {selectedGame && (() => {
-              const theme = SPORT_COLORS[selectedGame.sport];
+              const theme = sportColors(selectedGame.sport);
               const isFull = selectedGame.playersJoined >= selectedGame.maxPlayers;
 
               return (
@@ -513,6 +537,29 @@ export default function GamesScreen() {
 }
 
 const styles = StyleSheet.create({
+  demoBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginHorizontal: 16,
+    marginTop: 8,
+    padding: 10,
+    borderRadius: 10,
+    backgroundColor: '#FFFBEB',
+  },
+  demoBannerText: { flex: 1, fontSize: 13, color: '#92400E' },
+  matchBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    marginHorizontal: 16,
+    marginTop: 8,
+    height: 42,
+    borderRadius: 10,
+    backgroundColor: '#111827',
+  },
+  matchBtnText: { color: '#FFFFFF', fontWeight: '700', fontSize: 14 },
   container: { flex: 1, backgroundColor: '#F3F4F6' },
   topControls: {
     backgroundColor: '#FFFFFF',

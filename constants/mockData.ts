@@ -9,6 +9,13 @@ export const SPORT_COLORS: Record<SportType, { main: string; light: string }> = 
   Volleyball: { main: '#0284C7', light: '#F0F9FF' },
 };
 
+const DEFAULT_SPORT_COLOR = { main: '#374151', light: '#F3F4F6' };
+
+/** Safe colour lookup that also works for sports outside SPORT_COLORS. */
+export function sportColors(sport: string): { main: string; light: string } {
+  return SPORT_COLORS[sport as SportType] ?? DEFAULT_SPORT_COLOR;
+}
+
 export interface Location {
   id: string;
   name: string;
@@ -20,7 +27,10 @@ export interface Location {
 export interface Game {
   id: string;
   title: string;
-  sport: SportType;
+  // Backend games can be any sport the server knows, not just the four mock ones.
+  sport: SportType | string;
+  // Set for games that came from the Flask backend (games.game_id).
+  serverId?: number;
   locationName: string;
   courtNotes: string;
   time: string;

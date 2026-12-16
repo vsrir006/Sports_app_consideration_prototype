@@ -63,12 +63,23 @@ export default function CreateGameScreen() {
     setCourtNotes('');
     setTime('');
     setWeatherNote('');
-    router.push('/(tabs)');
+    router.push('/');
   };
 
   return (
     <SafeAreaView style={styles.container} edges={['bottom']}>
       <ScrollView contentContainerStyle={styles.form}>
+        {/* Real games are created on the server from a searched venue. */}
+        <Pressable style={styles.venueCard} onPress={() => router.push('/find_games')}>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.venueTitle}>Book a real venue</Text>
+            <Text style={styles.venueSub}>
+              Search nearby courts and fields, then post the game to the server so others can join.
+            </Text>
+          </View>
+          <Text style={styles.venueArrow}>›</Text>
+        </Pressable>
+        <Text style={styles.quickLabel}>Or post a quick game on this device</Text>
         {error ? <Text style={styles.errorText}>{error}</Text> : null}
 
         <Text style={styles.label}>Game Title *</Text>
@@ -199,6 +210,20 @@ export default function CreateGameScreen() {
 }
 
 const styles = StyleSheet.create({
+  venueCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: '#EFF6FF',
+    borderRadius: 14,
+    padding: 14,
+    borderWidth: 1,
+    borderColor: '#BFDBFE',
+  },
+  venueTitle: { fontSize: 16, fontWeight: '700', color: '#1D4ED8' },
+  venueSub: { fontSize: 13, color: '#1E40AF', marginTop: 2 },
+  venueArrow: { fontSize: 28, color: '#1D4ED8' },
+  quickLabel: { fontSize: 13, color: '#6B7280', marginTop: 6 },
   container: { flex: 1, backgroundColor: '#F3F4F6' },
   form: { padding: 16, gap: 10, paddingBottom: 32 },
   errorText: {
