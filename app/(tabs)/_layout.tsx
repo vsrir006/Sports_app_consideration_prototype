@@ -1,10 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Tabs } from 'expo-router';
-import type { ColorValue } from 'react-native';
+import { Tabs, useRouter } from 'expo-router';
+import { Pressable, StyleSheet, Text, type ColorValue } from 'react-native';
 
 import { HapticTab } from '@/components/haptic-tab';
-import { Colors } from '@/constants/theme';
-import { useColorScheme } from '@/hooks/use-color-scheme';
 
 type IconName = keyof typeof Ionicons.glyphMap;
 
@@ -18,19 +16,30 @@ const tabIcon = (name: IconName) =>
 const HIDDEN = { href: null, headerShown: false, tabBarStyle: { display: 'none' as const } };
 
 export default function TabLayout() {
-  const colorScheme = useColorScheme();
+  const router = useRouter();
 
   return (
     <Tabs
       screenOptions={{
-        tabBarActiveTintColor: Colors[colorScheme ?? 'light'].tint,
+        tabBarActiveTintColor: '#059669',
+        tabBarInactiveTintColor: '#6B7280',
         tabBarButton: HapticTab,
-      }}>
-      {/* Main tabs (new front-end) */}
-      <Tabs.Screen name="index"     options={{ title: 'Games',   tabBarIcon: tabIcon('basketball-outline') }} />
-      <Tabs.Screen name="create"    options={{ title: 'Host',    tabBarIcon: tabIcon('add-circle-outline') }} />
-      <Tabs.Screen name="locations" options={{ title: 'Venues',  tabBarIcon: tabIcon('location-outline') }} />
-      <Tabs.Screen name="profile"   options={{ title: 'Profile', tabBarIcon: tabIcon('person-outline') }} />
+        headerTitleAlign: 'center',
+        headerLeft: () => (
+          <Pressable
+            onPress={() => router.replace('/')}
+            style={({ pressed }) => [styles.logoBtn, pressed && styles.logoBtnPressed]}
+          >
+            <Text style={styles.logoText}>Pick &apos;N&apos; Go</Text>
+          </Pressable>
+        ),
+      }}
+    >
+      {/* Main tabs (front-end-new design and order) */}
+      <Tabs.Screen name="index"     options={{ title: 'Games',     tabBarIcon: tabIcon('basketball-outline') }} />
+      <Tabs.Screen name="locations" options={{ title: 'Locations', tabBarIcon: tabIcon('map-outline') }} />
+      <Tabs.Screen name="create"    options={{ title: 'Host',      tabBarIcon: tabIcon('add-circle-outline') }} />
+      <Tabs.Screen name="profile"   options={{ title: 'Profile',   tabBarIcon: tabIcon('person-outline') }} />
 
       {/* Backend flows */}
       <Tabs.Screen name="signup"            options={{ ...HIDDEN, title: 'Sign Up' }} />
@@ -46,3 +55,15 @@ export default function TabLayout() {
     </Tabs>
   );
 }
+
+const styles = StyleSheet.create({
+  logoBtn: {
+    marginLeft: 14,
+    backgroundColor: '#059669',
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 10,
+  },
+  logoBtnPressed: { opacity: 0.85 },
+  logoText: { color: '#FFFFFF', fontWeight: '800', fontSize: 14, letterSpacing: 0.3 },
+});
